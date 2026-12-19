@@ -33,6 +33,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .sm{margin-top:6px;font-size:14px}
 #dmgT{color:var(--red);font-weight:700;margin-top:3px}
 #mini{top:10px;right:10px;width:min(130px,30vw);aspect-ratio:1;border-radius:10px;border:1px solid var(--line)}
+#stats .tgw{display:flex;gap:8px;align-items:center;margin:4px 0 2px;pointer-events:auto;cursor:pointer;font-size:11px;line-height:1.15;opacity:.9}#stats .tgw b{color:#ffd23a;font-weight:600}
+#tgB{display:block;margin:12px auto;cursor:pointer;touch-action:none}.risk{font-size:14px;opacity:.85;margin:10px 0 4px}#insB.on{background:#2a5a3a;border-color:#6fe39a;color:#c9ffd9}em.free{color:#9fd39f!important}
 #msg{top:29%;left:50%;transform:translateX(-50%);width:90%;text-align:center;font:20px/1.2 "Black Ops One",Impact,sans-serif;text-shadow:0 2px 0 #000,0 0 12px #000;transition:opacity .3s}
 #exui{top:37%;left:50%;transform:translateX(-50%);width:min(320px,80vw);background:rgba(26,12,10,.85);border:2px solid var(--acc);border-radius:12px;padding:10px 14px;text-align:center}
 #exN{font-size:22px}
@@ -45,6 +47,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
  <div id="play" hidden>
   <div id="stats" class="hud">
    <div class="row"><span id="tm" class="ttl">5:00</span><span id="ldT">Cargo 0/6</span></div>
+   <div class="tgw"><canvas id="tg"></canvas><span>Trunk · tap to manage<br><b>Gold box</b> survives death</span></div>
    <div class="lb"><span>Hull</span><b id="hpT"></b></div><div class="bar"><i id="hpB"></i></div>
    <div class="lb"><span>Fuel</span><b id="fuT"></b></div><div class="bar"><i id="fuB"></i></div>
    <div class="lb"><span id="gnT">Gun heat</span><b id="htT"></b></div><div class="bar"><i id="htB"></i></div>
@@ -119,6 +122,7 @@ h1{font-size:clamp(40px,9vw,58px);color:var(--acc);text-shadow:3px 3px 0 #000}
    </div>
    <div class="stash"><span>Stash</span><b id="stash">0 cr</b><span id="rec"></span></div>
    <button id="go" class="go">Deploy</button>
+   <p id="riskT" class="risk"></p><div class="gfx"><span>Insurance</span><button id="insB">Insure loadout</button></div>
    <div class="gfx"><span>Map</span><button data-map="desert">Desert outskirts</button><button data-map="city">Dead City</button></div>
    <div class="gfx"><span>Graphics</span><button data-gfx="high">High</button><button data-gfx="low">Low · smoother on older phones</button></div>
    <div class="gfx"><span>Testing</span><button data-cash="1">Add 1,000,000 cr</button></div>
@@ -137,6 +141,7 @@ h1{font-size:clamp(40px,9vw,58px);color:var(--acc);text-shadow:3px 3px 0 #000}
    <p class="cred">Credits: Bulwark APC based on “ARX Medic” by snafuj (sketchfab.com/snafuj). Hauler based on “Military Truck” by Raphael Escamilla (sketchfab.com/Raffey). Scout buggy based on “Dune Buggy” by yellingorange (sketchfab.com/yellingorange). Brawler based on “American Muscle car” by massive-graphisme (sketchfab.com/massive-graphisme). Dead City built from “Lowpoly City Street Pack” by haykel-shaba (sketchfab.com/haykel1993). Barrels from “Barrel Pack – Low Poly Props” by Vlaxled (sketchfab.com/Vo_plex). Wrecks from “Burned-out Cars” and “Destroyed Car 03 / Backrooms Car” by Renafox (sketchfab.com/kryik1023) and “Abandoned &amp; Rusted Vehicles Pack” by Fevzi_Beydili (sketchfab.com/Fevzi_Beydili). Cow catcher, armor plates, spike rails, all four guns and the rocket pod made by the developer with Meshy AI. Garage based on “Realistic Car Garage – Cinematic Automotive” by Sagar Modi (sketchfab.com/modis1761). All licensed CC BY 4.0, modified.</p>
   </div>
  </div>
+ <div id="trunkP" class="ov" hidden><div class="card"><h2>Trunk</h2><p>Tap an item to throw it out. The gold box on the right is your secure box: it always holds your most valuable small loot and keeps it if you die. The raid doesn't pause.</p><canvas id="tgB"></canvas><button id="tgX" class="go">Close</button></div></div>
  <div id="result" class="ov" hidden><div class="card"><h2 id="rT"></h2><p id="rS"></p><ul id="rL"></ul><button id="rB" class="go">Back to garage</button></div></div>
 </div>
 
@@ -154,7 +159,7 @@ function angDiff(a,b){let d=a-b;while(d>PI)d-=PI2;while(d<-PI)d+=PI2;return d}
 // ---------- data ----------
 const CARS={
  scout:{cr:8.5,co:7,n:'Scout buggy',cost:0,d:'Fastest thing in the wastes. Paper-thin, tiny trunk, sips fuel.',hp:75,spd:335,acc:640,cap:4,grip:8,turn:3.4,r:15,fuel:.8,ram:.7,col:'#e8c13a',L:2.05,W:1.3},
- brawler:{cr:8.5,co:10.5,n:'Brawler',cost:0,d:'Muscle car all-rounder. Rams hard.',hp:100,spd:280,acc:540,cap:6,grip:6.5,turn:2.9,r:17,fuel:1,ram:1.2,col:'#21b8d8',L:2.2,W:1.4},
+ brawler:{cr:8.5,co:10.5,n:'Brawler',cost:250,d:'Muscle car all-rounder. Rams hard.',hp:100,spd:280,acc:540,cap:6,grip:6.5,turn:2.9,r:17,fuel:1,ram:1.2,col:'#21b8d8',L:2.2,W:1.4},
  hauler:{cr:10.5,co:13,n:'Hauler',cost:400,d:'Armored wagon with a huge cargo bay. Slow, wide, thirsty, and it slides.',hp:130,spd:225,acc:390,cap:12,grip:5,turn:2.3,r:19,fuel:1.3,ram:1.1,col:'#d8743a',L:2.5,W:1.35},
  bulwark:{cr:9.5,co:13.5,n:'Bulwark APC',cost:900,d:'Armored brick. Shrugs off bullets, flattens raiders, crawls.',hp:230,spd:200,acc:350,cap:8,grip:9,turn:2.1,r:21,fuel:1.5,ram:1.9,col:'#626a5c',L:2.2,W:1.55}
 };
@@ -177,37 +182,50 @@ const VS=1.3; // vehicle scale in the world (garage preview stays 1)
 const UP={
  armor:{n:'Armor plating',d:l=>{const b=CARS[save.car].hp;return`Hull ${b+40*l}${l<3?' → '+(b+40*l+40):''}`}},
  engine:{n:'Engine',d:l=>{const b=CARS[save.car].spd;return`Top speed ${b+30*l}${l<3?' → '+(b+30*l+30):''}`}},
- cargo:{n:'Cargo rack',d:l=>{const b=CARS[save.car].cap;return`Trunk ${b+3*l}${l<3?' → '+(b+3*l+3):''}`}},
+ cargo:{n:'Cargo rack',d:l=>{const g=GRID[save.car];return`Trunk ${g[0]}×${g[1]+l}${l<3?' → '+g[0]+'×'+(g[1]+l+1):''}`}},
  gun:{n:'Weapon tuning',d:l=>`Damage +${30*l}%${l<3?' → +'+30*(l+1)+'%':''}, runs cooler`},
  spikes:{n:'Spike rails',max:1,cost:[350],d:l=>l?'Spike rails fitted. Anything rubbing against you gets shredded.':'Spiked rails on the roof edges. Raiders that grind against you take constant damage.'},
  plow:{n:'Cow catcher',max:1,cost:[450],d:l=>l?'Steel plow fitted. Rams hit 50% harder, walls and crashes hurt half as much.':'Bolt a steel plow on the front. Rams hit 50% harder, walls and crashes hurt half as much.'}
 };
 const COST=[150,350,700];
+// trunk grid per car (columns x rows); each Cargo rack level adds a row
+const GRID={scout:[2,2],brawler:[3,2],bulwark:[4,2],hauler:[4,3]};
+const SEC=[1,2]; // secure box: survives death, auto-filled with your most valuable small loot
+const INS_RATE=.2,INS_RAIDS=2;
+const gunCost=k=>GUNS[k]?GUNS[k].cost:0,carCost=k=>CARS[k]?CARS[k].cost:0;
+const insCost=()=>Math.round(INS_RATE*((save.car==='scout'?0:carCost(save.car))+(save.gun==='mg'?0:gunCost(save.gun))));
+const atRisk=()=>[save.car!=='scout'&&CARS[save.car].n,save.gun!=='mg'&&GUNS[save.gun].n].filter(Boolean);
 const LOOT={
- scrap:{n:'Scrap metal',v:20,w:1,c:'#b9a58a'},elec:{n:'Electronics',v:60,w:1,c:'#38e0ff'},
- block:{n:'Engine block',v:150,w:3,c:'#e07b3c'},relic:{n:'Gold relic',v:400,w:2,c:'#ffd23a'},
+ scrap:{n:'Scrap metal',v:20,w:1,sh:[1,1],kg:2,c:'#b9a58a'},elec:{n:'Electronics',v:60,w:1,sh:[1,1],kg:1,c:'#38e0ff'},
+ block:{n:'Engine block',v:150,w:4,sh:[2,2],kg:12,c:'#e07b3c'},relic:{n:'Gold relic',v:400,w:2,sh:[1,2],kg:4,c:'#ffd23a'},
  fuel:{n:'Fuel can',inst:1,c:'#d8382b'},rkt:{n:'Rockets +3',inst:1,c:'#ffd23a'},kit:{n:'Repair kit',inst:1,c:'#ffffff'}
 };
 function rollLoot(){const r=Math.random();return r<.36?'scrap':r<.56?'elec':r<.66?'block':r<.80?'fuel':r<.90?'rkt':'kit'}
-const EXT=[{n:'Bridge',t:'hold',need:6,c:'#38e0ff',info:'Hold 6s'},{n:'Toll gate',t:'toll',need:3,c:'#ffd23a',info:'100 cr toll'},{n:'Cargo lift',t:'light',need:4,c:'#ff7ad9',info:'Max 3 weight'}];
+const EXT=[{n:'Bridge',t:'hold',need:6,c:'#38e0ff',info:'Hold 6s'},{n:'Toll gate',t:'toll',need:3,c:'#ffd23a',info:'100 cr toll'},{n:'Cargo lift',t:'light',need:4,c:'#ff7ad9',info:'Max 8 kg'}];
 
-let save={stash:100,lv:{armor:0,engine:0,cargo:0,gun:0,plow:0,spikes:0},runs:0,ok:0,best:0,car:'brawler',cars:['scout','brawler'],gun:'mg',guns:['mg'],gfx:'high',map:'desert'};
+let save={stash:100,lv:{armor:0,engine:0,cargo:0,gun:0,plow:0,spikes:0},runs:0,ok:0,best:0,car:'brawler',cars:['scout','brawler'],gun:'mg',guns:['mg'],gfx:'high',map:'desert',insure:false,claims:[]};
 let applyGfx=()=>{};
 function loadSave(d){let s=d&&d.lv?d:null;if(!s)try{s=JSON.parse(localStorage.getItem('scraprun-save'))}catch(e){}
- if(s&&s.lv)save={...save,...s,lv:{...save.lv,...s.lv},cars:[...new Set([...(s.cars||[]),'scout','brawler'])],guns:[...new Set([...(s.guns||[]),'mg'])]};
- if(!CARS[save.car])save.car='brawler';if(!GUNS[save.gun])save.gun='mg'}
+ if(s&&s.lv)save={...save,...s,lv:{...save.lv,...s.lv},cars:[...new Set([...(s.cars||['scout','brawler']),'scout'])],guns:[...new Set([...(s.guns||[]),'mg'])],claims:s.claims||[]};
+ if(!CARS[save.car]||!save.cars.includes(save.car))save.car='scout';if(!GUNS[save.gun]||!save.guns.includes(save.gun))save.gun='mg'}
 function persist(){try{localStorage.setItem('scraprun-save',JSON.stringify(save))}catch(e){}}
-function stats(){const l=save.lv,C=CARS[save.car],Wp=GUNS[save.gun];return{C,W:Wp,hp:C.hp+40*l.armor,spd:C.spd+30*l.engine,acc:C.acc+60*l.engine,cap:C.cap+3*l.cargo,dmg:Wp.dmg*(1+.3*l.gun),heat:Wp.heat*(1-.15*l.gun)}}
+function stats(){const l=save.lv,C=CARS[save.car],Wp=GUNS[save.gun];return{C,W:Wp,hp:C.hp+40*l.armor,spd:C.spd+30*l.engine,acc:C.acc+60*l.engine,cap:GRID[save.car][0]*(GRID[save.car][1]+l.cargo),grid:[GRID[save.car][0],GRID[save.car][1]+l.cargo],dmg:Wp.dmg*(1+.3*l.gun),heat:Wp.heat*(1-.15*l.gun)}}
 
 // ---------- garage UI (works even without 3D) ----------
 const bars=rows=>rows.map(([n,v])=>`<div class="sr"><span>${n}</span><i><b style="width:${Math.round(clamp(v,.06,1)*100)}%"></b></i></div>`).join('');
 function showGarage(){
  $('stash').textContent=save.stash.toLocaleString()+' cr';
  $('rec').textContent=save.runs?`${save.ok} of ${save.runs} raids extracted · best haul ${save.best} cr`:'Your first raid. Good luck.';
- $('carsL').innerHTML=Object.entries(CARS).map(([k,c])=>{const own=save.cars.includes(k),eq=save.car===k;
-  return`<div class="pick${eq?' sel':''}"><div class="uh"><b>${c.n}</b>${eq?'<em>Driving</em>':''}</div><p>${c.d}</p>${bars([[`Speed ${c.spd}`,c.spd/340],[`Hull ${c.hp}`,c.hp/230],[`Trunk ${c.cap}`,c.cap/12],['Handling',(c.turn-1.7)/1.7]])}<button data-car="${k}" ${eq||(!own&&save.stash<c.cost)?'disabled':''}>${eq?'Selected':own?'Drive this':`Buy · ${c.cost} cr`}</button></div>`}).join('');
- $('gunsL').innerHTML=Object.entries(GUNS).map(([k,g])=>{const own=save.guns.includes(k),eq=save.gun===k;
-  return`<div class="pick${eq?' sel':''}"><div class="uh"><b>${g.n}</b>${eq?'<em>Mounted</em>':''}</div><p>${g.d}</p>${bars([['Damage',g.dmg*(g.pel||1)/36],['Fire rate',1/g.cd/12],['Range',g.spd*g.life/720]])}<button data-gun="${k}" ${eq||(!own&&save.stash<g.cost)?'disabled':''}>${eq?'Selected':own?'Mount this':`Buy · ${g.cost} cr`}</button></div>`}).join('');
+ const claimOf=(t,k)=>save.claims.find(c=>c[t]===k);
+ $('carsL').innerHTML=Object.entries(CARS).map(([k,c])=>{const own=save.cars.includes(k),eq=save.car===k,cl=!own&&claimOf('car',k),g=GRID[k];
+  const btn=eq?'Selected':own?'Drive this':cl?`Insurance claim · back in ${cl.raids} raid${cl.raids>1?'s':''}`:`Buy · ${c.cost} cr`;
+  return`<div class="pick${eq?' sel':''}"><div class="uh"><b>${c.n}</b>${eq?'<em>Driving</em>':k==='scout'?'<em class="free">Always free</em>':''}</div><p>${c.d}</p>${bars([[`Speed ${c.spd}`,c.spd/340],[`Hull ${c.hp}`,c.hp/230],[`Trunk ${g[0]}×${g[1]}`,g[0]*g[1]/12],['Handling',(c.turn-1.7)/1.7]])}<button data-car="${k}" ${eq||cl||(!own&&save.stash<c.cost)?'disabled':''}>${btn}</button></div>`}).join('');
+ $('gunsL').innerHTML=Object.entries(GUNS).map(([k,g])=>{const own=save.guns.includes(k),eq=save.gun===k,cl=!own&&claimOf('gun',k);
+  const btn=eq?'Selected':own?'Mount this':cl?`Insurance claim · back in ${cl.raids} raid${cl.raids>1?'s':''}`:`Buy · ${g.cost} cr`;
+  return`<div class="pick${eq?' sel':''}"><div class="uh"><b>${g.n}</b>${eq?'<em>Mounted</em>':k==='mg'?'<em class="free">Always free</em>':''}</div><p>${g.d}</p>${bars([['Damage',g.dmg*(g.pel||1)/36],['Fire rate',1/g.cd/12],['Range',g.spd*g.life/720]])}<button data-gun="${k}" ${eq||cl||(!own&&save.stash<g.cost)?'disabled':''}>${btn}</button></div>`}).join('');
+ {const r=atRisk(),c=insCost(),b=$('insB');
+  $('riskT').textContent=r.length?`At risk this raid: ${r.join(' + ')}. Lose them if you die${save.insure?' (insured: they come back after '+INS_RAIDS+' raids)':''}.`:'Nothing at risk: the Scout and machine gun are always free.';
+  b.hidden=!r.length;b.classList.toggle('on',!!save.insure);b.textContent=save.insure?`Insured · ${c} cr`:`Insure loadout · ${c} cr`}
  $('ups').innerHTML=Object.keys(UP).map(k=>{const l=save.lv[k]||0,mx=UP[k].max||3,c=(UP[k].cost||COST)[l];return`<div class="up"><div class="uh"><b>${UP[k].n}</b><span class="pips">${[...Array(mx).keys()].map(i=>`<i class="${i<l?'on':''}"></i>`).join('')}</span></div><p>${UP[k].d(l)}</p><button data-k="${k}" ${l>=mx||save.stash<c?'disabled':''}>${l>=mx?(mx===1?'Fitted':'Maxed'):`${mx===1?'Buy':'Upgrade'} · ${c} cr`}</button></div>`}).join('');
  for(const b of document.querySelectorAll('[data-gfx]'))b.classList.toggle('on',b.dataset.gfx===save.gfx);
  for(const b of document.querySelectorAll('[data-map]'))b.classList.toggle('on',b.dataset.map===save.map);
@@ -219,6 +237,7 @@ $('garage').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(b.dataset.car){const k=b.dataset.car,c=CARS[k];if(!save.cars.includes(k)){if(save.stash<c.cost)return;save.stash-=c.cost;save.cars.push(k)}save.car=k}
  else if(b.dataset.gun){const k=b.dataset.gun,g=GUNS[k];if(!save.guns.includes(k)){if(save.stash<g.cost)return;save.stash-=g.cost;save.guns.push(k)}save.gun=k}
  else if(b.dataset.cash){save.stash+=1e6}
+ else if(b.id==='insB'){save.insure=!save.insure}
  else if(b.dataset.map){if(save.map===b.dataset.map)return;save.map=b.dataset.map;if(window.__mapChanged)window.__mapChanged()}
  else if(b.dataset.gfx){save.gfx=b.dataset.gfx;applyGfx()}
  else if(b.dataset.k){const k=b.dataset.k,l=save.lv[k]||0,mx=UP[k].max||3,c=(UP[k].cost||COST)[l];if(l>=mx||save.stash<c)return;save.stash-=c;save.lv[k]=l+1}
@@ -999,10 +1018,36 @@ fb.addEventListener('pointerdown',e=>{tFire=true;fb.classList.add('on');try{fb.s
 for(const ev of['pointerup','pointercancel'])fb.addEventListener(ev,()=>{tFire=false;fb.classList.remove('on')});
 $('rktB').addEventListener('pointerdown',e=>{fireRocket();e.preventDefault()});
 $('dumpB').addEventListener('pointerdown',e=>{dump();e.preventDefault()});
+document.querySelector('#stats .tgw').addEventListener('pointerdown',e=>{openTrunk();e.preventDefault()});
+$('tgB').addEventListener('pointerdown',e=>{trunkTap(e);e.preventDefault()});
+$('tgX').addEventListener('click',()=>{$('trunkP').hidden=true});
+$('trunkP').addEventListener('pointerdown',e=>{if(e.target.id==='trunkP')$('trunkP').hidden=true});
+addEventListener('keydown',e=>{if((e.code==='Tab'||e.code==='KeyT')&&G.state==='play'){e.preventDefault();$('trunkP').hidden?openTrunk():$('trunkP').hidden=true}});
 for(const b of document.querySelectorAll('.tb'))b.addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---------- raid ----------
-const load=()=>P?P.cargo.reduce((s,k)=>s+LOOT[k].w,0):0;
+const kg=()=>P?P.cargo.reduce((s,k)=>s+LOOT[k].kg,0):0;
+const load=kg;
+// pack items into a cols x rows grid (biggest first, rotating 1x2 pieces); returns placements or null
+function packGrid(list,C,Rr){const g=new Uint8Array(C*Rr),out=[];
+ const ord=list.slice().sort((a,b)=>{const A=LOOT[a.k].sh,B=LOOT[b.k].sh;return B[0]*B[1]-A[0]*A[1]||LOOT[b.k].v-LOOT[a.k].v});
+ for(const it of ord){const [w,h]=LOOT[it.k].sh;let ok=false;
+  for(const [ww,hh] of w===h?[[w,h]]:[[w,h],[h,w]]){
+   for(let y=0;y+hh<=Rr&&!ok;y++)for(let x=0;x+ww<=C&&!ok;x++){let free=true;
+    for(let yy=0;yy<hh&&free;yy++)for(let xx=0;xx<ww;xx++)if(g[(y+yy)*C+x+xx]){free=false;break}
+    if(free){for(let yy=0;yy<hh;yy++)for(let xx=0;xx<ww;xx++)g[(y+yy)*C+x+xx]=1;out.push({...it,x,y,w:ww,h:hh});ok=true}}
+   if(ok)break}
+  if(!ok)return null}
+ return out}
+// lay out a whole cargo list: best-value set that fits the secure box, the rest in the trunk grid
+function layout(cargo,grid){const items=cargo.map((k,i)=>({k,i})),opts=[[]];
+ for(let a=0;a<items.length;a++){const A=LOOT[items[a].k].sh;if(A[0]*A[1]<=SEC[0]*SEC[1]&&Math.min(...A)<=SEC[0])opts.push([a]);
+  if(A[0]*A[1]===1)for(let b=a+1;b<items.length;b++)if(LOOT[items[b].k].sh[0]*LOOT[items[b].k].sh[1]===1)opts.push([a,b])}
+ const val=o=>o.reduce((s,i)=>s+LOOT[items[i].k].v,0);opts.sort((p,q)=>val(q)-val(p));
+ for(const o of opts){const rest=items.filter((_,i)=>!o.includes(i)),p=packGrid(rest,grid[0],grid[1]);
+  if(p){const sec=packGrid(o.map(i=>items[i]),SEC[0],SEC[1]);if(sec)return{trunk:p,sec}}}
+ return null}
+function curLay(){if(!P)return null;if(!P.lay||P.layN!==P.cargo.join())P.lay=layout(P.cargo,stats().grid),P.layN=P.cargo.join();return P.lay}
 // cheapest cargo first (ties: heaviest first, so dumping frees the most room)
 function cheapIdx(skip){let bi=-1;for(let i=0;i<P.cargo.length;i++){if(skip&&skip.has(i))continue;const a=LOOT[P.cargo[i]],b=bi<0?null:LOOT[P.cargo[bi]];if(!b||a.v<b.v||(a.v===b.v&&a.w>b.w))bi=i}return bi}
 function tossOut(k,n){const a=P.a+PI+(n||0)*.5;addCrate({x:P.x+Math.cos(a)*P.r*2.2,y:P.y+Math.sin(a)*P.r*2.2,item:k,cool:3})}
@@ -1025,11 +1070,12 @@ function pickups(dt,S){
   if(d2(c,P)>(P.r+18)**2)continue;const L=LOOT[c.item];
   if(L.inst){if(c.item==='fuel'){P.fuel=Math.min(100,P.fuel+40)}else if(c.item==='rkt'){P.rk+=3}else{P.hp=Math.min(P.max,P.hp+35);P.leak=0;P.eng=Math.max(0,+(P.eng-.1).toFixed(2))}
    pickFx(c);drop(c.m);crates.splice(i,1);say('+ '+L.n,L.c);continue}
-  if(load()+L.w<=S.cap){P.cargo.push(c.item);pickFx(c);drop(c.m);crates.splice(i,1);say(`+ ${L.n} (${L.v} cr)`,L.c);continue}
+  if(layout([...P.cargo,c.item],S.grid)){P.cargo.push(c.item);pickFx(c);drop(c.m);crates.splice(i,1);say(`+ ${L.n} (${L.v} cr)`,L.c);continue}
   // trunk full: swap out the cheapest items if what's here is worth more than what we'd lose
-  const out=new Set();let freed=0,lost=0;
-  while(load()-freed+L.w>S.cap){const j=cheapIdx(out);if(j<0)break;out.add(j);freed+=LOOT[P.cargo[j]].w;lost+=LOOT[P.cargo[j]].v}
-  if(load()-freed+L.w<=S.cap&&lost<L.v){const gone=[...out].sort((a,b)=>b-a).map(j=>P.cargo.splice(j,1)[0]);
+  const out=new Set();let lost=0,fit=false;
+  while(true){const j=cheapIdx(out);if(j<0)break;out.add(j);lost+=LOOT[P.cargo[j]].v;if(lost>=L.v)break;
+   if(layout([...P.cargo.filter((_,q)=>!out.has(q)),c.item],S.grid)){fit=true;break}}
+  if(fit&&lost<L.v){const gone=[...out].sort((a,b)=>b-a).map(j=>P.cargo.splice(j,1)[0]);
    P.cargo.push(c.item);pickFx(c);drop(c.m);crates.splice(i,1);gone.forEach((k,n)=>tossOut(k,n));
    say(`+ ${L.n} (${L.v} cr), dropped ${gone.map(k=>LOOT[k].n).join(', ')}`,L.c)}
   else if(G.fullT<=0){say('Trunk full of better loot','#ff4a3a');G.fullT=2.5}}
@@ -1040,7 +1086,7 @@ function extraction(dt){
  const ui=$('exui');if(!ex){G.exT=0;ui.hidden=true;return}
  ui.hidden=false;ui.style.borderColor=ex.c;$('exN').style.color=ex.c;$('exB').style.background=ex.c;
  let block='';
- if(ex.t==='light'&&load()>3)block=`Lift overloaded: carrying ${load()}, max 3`;
+ if(ex.t==='light'&&kg()>8)block=`Lift overloaded: carrying ${kg()} kg, max 8 kg`;
  if(ex.t==='toll'&&save.stash<100)block=`Toll is 100 cr; your stash has ${save.stash}`;
  G.exT=block?0:G.exT+dt;
  $('exN').textContent=ex.n;$('exS').textContent=block||`Extracting… ${Math.ceil(ex.need-G.exT)}s`;$('exB').style.width=G.exT/ex.need*100+'%';
@@ -1056,17 +1102,34 @@ function endRaid(kind){
   title='Extracted';sub=`You made it out through the ${G.ex.n}. ${G.ex.t==='toll'?'After the 100 cr toll, ':''}${net>=0?'+':''}${net} cr goes to your stash.`;
   if(!lines.length)lines=['Nothing in the trunk, but you got out alive.'];lines.push(`Survival bonus (${mm} in the raid) — ${survB} cr`);if(killB)lines.push(`Kill bonus (${kills} destroyed${boss?', boss included':''}) — ${killB} cr`)}
  else{const lost=[];for(const k in save.lv)if(save.lv[k]>0){save.lv[k]--;lost.push(UP[k].n)}
+  const L2=layout(items,stats().grid),secI=new Set(L2?L2.sec.map(p=>p.i):[]),saved=items.filter((_,i)=>secI.has(i)),gone=items.filter((_,i)=>!secI.has(i));
+  const sv=saved.reduce((s,k)=>s+LOOT[k].v,0),gv=gone.reduce((s,k)=>s+LOOT[k].v,0);save.stash+=sv;
+  const gear=[];if(save.car!=='scout')gear.push(['car',save.car,CARS[save.car].n]);if(save.gun!=='mg')gear.push(['gun',save.gun,GUNS[save.gun].n]);
+  for(const [t,k] of gear){if(t==='car')save.cars=save.cars.filter(c=>c!==k);else save.guns=save.guns.filter(c=>c!==k)}
+  if(gear.length&&G.ins)save.claims.push({car:gear.find(g=>g[0]==='car')?.[1],gun:gear.find(g=>g[0]==='gun')?.[1],raids:INS_RAIDS+1});
+  if(save.car!=='scout')save.car='scout';if(save.gun!=='mg')save.gun='mg';
   title=kind==='dead'?'Killed in action':'Missing in action';
-  sub=(kind==='dead'?'Your car was destroyed.':'The raid timer ran out before you reached an extract.')+` You lost ${items.length} item${items.length===1?'':'s'} worth ${val} cr.`+(lost.length?` Each part dropped a level: ${lost.join(', ')}.`:'');
-  lines=lines.map(l=>'Lost: '+l);lines.push(`Survival and kill bonuses forfeited (${survB+killB} cr). They're only paid if you extract.`)}
+  sub=(kind==='dead'?'Your car was destroyed.':'The raid timer ran out before you reached an extract.')+` You lost ${gone.length} item${gone.length===1?'':'s'} worth ${gv} cr.`+(lost.length?` Each part dropped a level: ${lost.join(', ')}.`:'');
+  const c2={};for(const k of gone)c2[k]=(c2[k]||0)+1;lines=Object.entries(c2).map(([k,n])=>`Lost: ${LOOT[k].n} × ${n} — ${LOOT[k].v*n} cr`);
+  if(saved.length)lines.unshift(`Secure box saved: ${saved.map(k=>LOOT[k].n).join(', ')} — +${sv} cr`);
+  for(const g of gear)lines.unshift(G.ins?`Insured: your ${g[2]} comes back after ${INS_RAIDS} raids`:`Lost for good: ${g[2]} (uninsured)`);
+  if(gear.length)lines.push('You are back in the free Scout with the machine gun.');
+  lines.push(`Survival and kill bonuses forfeited (${survB+killB} cr). They're only paid if you extract.`)}
  if(kind!=='ok')lines.push(`Raiders destroyed: ${kills}`);
- save.runs++;persist();
+ save.runs++;
+ // insurance claims count down each raid; returned gear goes back in the garage
+ for(const c of save.claims)c.raids--;
+ for(const c of save.claims.filter(c=>c.raids<=0)){if(c.car&&!save.cars.includes(c.car))save.cars.push(c.car);if(c.gun&&!save.guns.includes(c.gun))save.guns.push(c.gun);lines.push(`Insurance returned: ${[c.car&&CARS[c.car].n,c.gun&&GUNS[c.gun].n].filter(Boolean).join(' + ')}`)}
+ save.claims=save.claims.filter(c=>c.raids>0);persist();
  $('rT').textContent=title;$('rT').style.color=kind==='ok'?'var(--acc)':'var(--red)';$('rS').textContent=sub;
  $('rL').innerHTML=lines.map(l=>`<li>${l}</li>`).join('');
  $('result').hidden=false;$('rB').focus();
 }
+window.__sr={get P(){return P},get G(){return G},endRaid,layout,stats};
 $('rB').addEventListener('click',()=>{$('result').hidden=true;G={state:'menu',time:0,shake:0};P=null;genWorld();showGarage()});
-$('go').addEventListener('click',()=>{if(save.map==='city'&&!KIT.obj&&!KIT.err)return;newRaid()});
+$('go').addEventListener('click',()=>{if(save.map==='city'&&!KIT.obj&&!KIT.err)return;
+ const ic=insCost();G.ins=false;if(save.insure&&atRisk().length){if(save.stash<ic){save.insure=false;persist();showGarage();return}save.stash-=ic;persist()}
+ const ins=!!(save.insure&&atRisk().length);newRaid();G.ins=ins});
 
 // ---------- update ----------
 function update(dt){
@@ -1078,7 +1141,7 @@ function update(dt){
   if(stick.id!==null&&Math.hypot(stick.x,stick.y)>.15){th=clamp(-stick.y*1.25,-1,1);st=clamp(stick.x*1.3,-1,1);if(Math.abs(th)<.2&&Math.abs(st)>.3)th=.35}
   else{th=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?.7:0);st=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)}
   if(P.fuel<=0)th*=.15;
-  drive(P,th,st,S.spd*(1-P.eng)*(1-.25*load()/S.cap),S.acc,dt);
+  const wf=Math.min(1,kg()/(S.cap*2.2));P.wf=wf;drive(P,th,st,S.spd*(1-P.eng)*(1-.35*wf),S.acc*(1-.3*wf),dt);
   P.fuel=Math.max(0,P.fuel-(.08+.6*Math.abs(th))*S.C.fuel*dt-P.leak*dt);
   if(P.fuel<=0&&!G.dry){G.dry=1;say('Out of fuel: crawling on fumes','#ff4a3a')}if(P.fuel>0)G.dry=0;
   const imp=collide(P);if(imp>210)hurtP((imp-210)*.05/S.C.ram*(save.lv.plow?.5:1));
@@ -1216,10 +1279,26 @@ function drawMini(){
  for(const e of exits){mx.fillStyle=e.c;mx.beginPath();mx.arc(e.x*s,e.y*s,m/26,0,PI2);mx.fill()}
  if(P){const q=m/36;mx.save();mx.translate(P.x*s,P.y*s);mx.rotate(P.a);mx.fillStyle='#fff';mx.beginPath();mx.moveTo(q*1.6,0);mx.lineTo(-q,-q);mx.lineTo(-q,q);mx.fill();mx.restore()}
 }
+const TG={};
+function drawTrunk(L2,grid,big){const cv2=big?$('tgB'):$('tg');if(!cv2)return;const cs=big?44:12,gap=big?4:2,sw=SEC[0]*cs+gap*2,
+  W=grid[0]*cs+sw+(big?16:6),H=Math.max(grid[1],SEC[1])*cs;const key=(L2?JSON.stringify(L2):'')+grid+big;if(TG[big?1:0]===key)return;TG[big?1:0]=key;
+ cv2.width=W*2;cv2.height=H*2;cv2.style.width=W+'px';cv2.style.height=H+'px';const c=cv2.getContext('2d');c.scale(2,2);c.clearRect(0,0,W,H);
+ const cell=(x,y,w,h,f,s)=>{c.fillStyle=f;c.fillRect(x+1,y+1,w-2,h-2);if(s){c.strokeStyle=s;c.lineWidth=big?2:1;c.strokeRect(x+1.5,y+1.5,w-3,h-3)}};
+ for(let y=0;y<grid[1];y++)for(let x=0;x<grid[0];x++)cell(x*cs,y*cs,cs,cs,'rgba(255,255,255,.08)');
+ const ox=grid[0]*cs+(big?16:6);for(let y=0;y<SEC[1];y++)cell(ox,y*cs,cs,cs,'rgba(255,210,58,.12)','rgba(255,210,58,.55)');
+ if(!L2)return;const put=(p,x0)=>{const L=LOOT[p.k];cell(x0+p.x*cs,p.y*cs,p.w*cs,p.h*cs,L.c,'rgba(0,0,0,.5)');
+  if(big){c.fillStyle='#120806';c.font='bold 11px Barlow Condensed,sans-serif';c.textAlign='center';c.fillText(L.n.split(' ')[0],x0+(p.x+p.w/2)*cs,(p.y+p.h/2)*cs+4)}};
+ for(const p of L2.trunk)put(p,0);for(const p of L2.sec)put(p,ox)}
+// big trunk panel: tap an item to throw it out (the raid keeps running)
+function openTrunk(){if(G.state!=='play')return;$('trunkP').hidden=false;TG[1]='';drawTrunk(curLay(),stats().grid,true)}
+function trunkTap(e){const L2=curLay(),grid=stats().grid,cv2=$('tgB'),r=cv2.getBoundingClientRect(),cs=44,x=e.clientX-r.left,y=e.clientY-r.top,ox=grid[0]*cs+16;
+ if(!L2)return;const hit=(p,x0)=>x>=x0+p.x*cs&&x<x0+(p.x+p.w)*cs&&y>=p.y*cs&&y<(p.y+p.h)*cs;
+ const p=L2.trunk.find(q=>hit(q,0))||L2.sec.find(q=>hit(q,ox));if(!p)return;const k=P.cargo.splice(p.i,1)[0];tossOut(k);say(`Dropped ${LOOT[k].n} (${LOOT[k].v} cr)`);TG[1]='';drawTrunk(curLay(),grid,true)}
 function hud(){
  const S=stats(),ld=load();
  const t=Math.ceil(G.t),tm=$('tm');tm.textContent=`${t/60|0}:${String(t%60).padStart(2,'0')}`;tm.classList.toggle('low',t<=60);
- $('ldT').textContent=`Trunk ${ld}/${S.cap}`;$('ldT').style.color=ld>=S.cap?'var(--red)':'';
+ {const L2=curLay(),used=L2?L2.trunk.reduce((a,p)=>a+p.w*p.h,0):0,pen=Math.round(35*(P.wf||0));
+  $('ldT').textContent=`Trunk ${used}/${S.cap} · ${ld} kg${pen>=5?' · −'+pen+'% speed':''}`;$('ldT').style.color=pen>=20?'var(--red)':'';drawTrunk(L2,S.grid)}
  $('hpT').textContent=Math.ceil(P.hp)+'/'+P.max;$('hpB').style.width=P.hp/P.max*100+'%';
  $('fuT').textContent=Math.ceil(P.fuel)+'%';$('fuB').style.width=P.fuel+'%';
  $('htT').textContent=P.over?'OVERHEAT':'';$('htB').style.width=P.heat+'%';
