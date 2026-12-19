@@ -35,6 +35,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #mini{top:10px;right:10px;width:min(130px,30vw);aspect-ratio:1;border-radius:10px;border:1px solid var(--line)}
 #stats .tgw{display:flex;gap:8px;align-items:center;margin:4px 0 2px;pointer-events:auto;cursor:pointer;font-size:11px;line-height:1.15;opacity:.9}#stats .tgw b{color:#ffd23a;font-weight:600}
 #tgB{display:block;margin:12px auto;cursor:pointer;touch-action:none}.pch{display:flex;flex-wrap:wrap;gap:6px}.pch button{flex:1 1 auto;min-width:0;padding:8px 6px;font-size:14px}.pch button.on{background:#2a5a3a;border-color:#6fe39a;color:#c9ffd9}
+.stl{display:flex;flex-direction:column;gap:6px}.sti{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.sti i{width:14px;height:14px;border-radius:3px;flex:none}.sti span{flex:1;display:flex;flex-direction:column}.sti small{opacity:.65;font-size:12px}.sti button{padding:6px 10px;font-size:14px}
+.sellj{margin-top:4px}.req{font-size:13px;opacity:.8;margin:4px 0}button.cr{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-top:6px;text-align:left}button.cr small{opacity:.7;font-size:12px}
 .risk{font-size:14px;opacity:.85;margin:10px 0 4px}#insB.on{background:#2a5a3a;border-color:#6fe39a;color:#c9ffd9}em.free{color:#9fd39f!important}
 #msg{top:29%;left:50%;transform:translateX(-50%);width:90%;text-align:center;font:20px/1.2 "Black Ops One",Impact,sans-serif;text-shadow:0 2px 0 #000,0 0 12px #000;transition:opacity .3s}
 #exui{top:37%;left:50%;transform:translateX(-50%);width:min(320px,80vw);background:rgba(26,12,10,.85);border:2px solid var(--acc);border-radius:12px;padding:10px 14px;text-align:center}
@@ -130,6 +133,8 @@ h1{font-size:clamp(40px,9vw,58px);color:var(--acc);text-shadow:3px 3px 0 #000}
    <h2 class="sec">Car</h2><div id="carsL" class="picks"></div>
    <h2 class="sec">Weapon</h2><div id="gunsL" class="picks"></div>
    <h2 class="sec" id="upsH">Parts bay</h2><p id="spareT" class="risk"></p><div id="ups" class="ups"></div>
+   <h2 class="sec" id="stH">Stash</h2><div id="stashL" class="stl"></div>
+   <h2 class="sec">Hideout <small>build stations with loot you bring home</small></h2><div id="hideL" class="ups"></div>
    <h2 class="sec">How to play</h2>
    <div class="how"><ul>
     <li><b>Keyboard:</b> W/S for gas and reverse, A/D to steer, left click to fire (it overheats), right click for homing rockets (Space and Shift work too), Q to dump your cheapest item. When the trunk is full, driving over better loot swaps out your cheapest items automatically.</li>
@@ -218,6 +223,30 @@ const GUNITEM={shot:{sh:[2,1],kg:7},can:{sh:[2,2],kg:14},fire:{sh:[2,1],kg:9}};
 for(const g in GUNITEM)LOOT['w_'+g]={n:GUNS[g].n+' (crated)',v:Math.round(GUNS[g].cost*.5),w:2,sh:GUNITEM[g].sh,kg:GUNITEM[g].kg,c:'#e8e8e8',gunItem:g};
 function rollPart(minT){const t=SLOTS[Math.random()*SLOTS.length|0],r=Math.random(),l=PART[t].max===1?1:Math.max(minT||1,r<.68?1:r<.94?2:3);return pKey(t,Math.min(l,PART[t].max))}
 const ZERO={armor:0,engine:0,cargo:0,gun:0,plow:0,spikes:0};
+// hideout: garage stations built from loot you bring home
+const HIDE={
+ bench:{n:'Workbench',d:['Build it to craft rockets and repair kits.','Crafts rockets and repair kits.','Also crafts tier I parts.'],
+  req:[null,{scrap:2,tools:1,cr:150},{elec:2,battery:1,board:1,cr:400}]},
+ med:{n:'Med bay',d:['Build it to start every raid with a free repair kit.','Every raid starts with a free repair kit. Kits patch 35 hull when you drop below 30%.'],req:[null,{meds:2,board:1,cr:250}]},
+ still:{n:'Fuel still',d:['Build it to burn 20% less fuel.','Your car burns 20% less fuel in raids.'],req:[null,{battery:1,tools:1,elec:2,cr:250}]},
+ press:{n:'Scrap press',d:['Build it to earn credits between raids.','Earns 60 cr after every raid.','Earns 150 cr after every raid.'],req:[null,{block:1,tools:1,cr:300},{block:2,radio:1,cr:700}]},
+ store:{n:'Storage racks',d:['Stash holds 24 items.','Stash holds 40 items.','Stash holds 64 items.'],req:[null,{tools:2,cr:400},{radio:1,watch:1,tools:1,cr:900}],base:1}
+};
+const STASHCAP=[0,24,40,64];
+const RECIPES=[
+ {id:'rkt',n:'Rocket pack (+3 rockets next raid)',lv:1,in:{scrap:2,elec:1},out:s=>{s.supply.rkt+=3}},
+ {id:'kit',n:'Repair kit (auto-used below 30% hull)',lv:1,in:{meds:1,scrap:1},out:s=>{s.supply.kit+=1}},
+ {id:'armor1',n:'Armor plating I',lv:2,in:{scrap:3,battery:1},out:s=>{s.parts.armor1=(s.parts.armor1||0)+1}},
+ {id:'engine1',n:'Engine kit I',lv:2,in:{battery:1,tools:1},out:s=>{s.parts.engine1=(s.parts.engine1||0)+1}},
+ {id:'gun1',n:'Gun tuning kit I',lv:2,in:{board:2,elec:1},out:s=>{s.parts.gun1=(s.parts.gun1||0)+1}},
+ {id:'cargo1',n:'Cargo rack I',lv:2,in:{scrap:2,tools:1},out:s=>{s.parts.cargo1=(s.parts.cargo1||0)+1}}];
+const HLV=k=>Math.max(save.hide&&save.hide[k]||0,HIDE[k].base||0);
+const stashN=()=>Object.values(save.items).reduce((a,n)=>a+n,0),stashCap=()=>STASHCAP[HLV('store')];
+const hasAll=req=>Object.entries(req).every(([k,n])=>k==='cr'?save.stash>=n:(save.items[k]||0)>=n);
+const payAll=req=>{for(const [k,n] of Object.entries(req))k==='cr'?save.stash-=n:save.items[k]-=n};
+const reqTxt=req=>Object.entries(req).map(([k,n])=>k==='cr'?`${n} cr`:`${n}× ${LOOT[k].n} (${save.items[k]||0})`).join(', ');
+// loot coming home goes into the stash; if it's full, the overflow is sold
+function stashAdd(k){if(stashN()<stashCap()){save.items[k]=(save.items[k]||0)+1;return 0}save.stash+=LOOT[k].v;return LOOT[k].v}
 function FIT(car){car=car||save.car;save.fit=save.fit||{};return save.fit[car]=save.fit[car]||{...ZERO}}
 const fitValue=f=>SLOTS.reduce((s,t)=>s+(f[t]?pBuy(t,f[t]):0),0);
 const fitList=f=>SLOTS.filter(t=>f[t]).map(t=>pName(t,f[t]));
@@ -230,11 +259,11 @@ function rollLoot(rich){let k=pickW(rich&&Math.random()<.4?RARE:LT);if(k==='PART
  if(k==='GUN'){const g=['shot','can','fire'][Math.random()*3|0];return 'w_'+g}return k}
 const EXT=[{n:'Bridge',t:'hold',need:6,c:'#38e0ff',info:'Hold 6s'},{n:'Toll gate',t:'toll',need:3,c:'#ffd23a',info:'100 cr toll'},{n:'Cargo lift',t:'light',need:4,c:'#ff7ad9',info:'Max 8 kg'}];
 
-let save={stash:100,fit:{},parts:{},runs:0,ok:0,best:0,car:'brawler',cars:['scout','brawler'],gun:'mg',guns:['mg'],gfx:'high',map:'desert',insure:false,claims:[]};
+let save={stash:100,fit:{},parts:{},items:{},hide:{},supply:{rkt:0,kit:0},runs:0,ok:0,best:0,car:'brawler',cars:['scout','brawler'],gun:'mg',guns:['mg'],gfx:'high',map:'desert',insure:false,claims:[]};
 let applyGfx=()=>{};
 function loadSave(d){let s=d&&(d.lv||d.fit)?d:null;if(!s)try{s=JSON.parse(localStorage.getItem('scraprun-save'))}catch(e){}
  if(s&&s.lv&&!s.fit){s.fit={[s.car||'brawler']:{...ZERO,...s.lv}};delete s.lv} // old saves: bought upgrades become parts fitted to that car
- if(s&&(s.fit||s.lv))save={...save,...s,fit:s.fit||{},parts:s.parts||{},cars:[...new Set([...(s.cars||['scout','brawler']),'scout'])],guns:[...new Set([...(s.guns||[]),'mg'])],claims:s.claims||[]};
+ if(s&&(s.fit||s.lv))save={...save,...s,fit:s.fit||{},parts:s.parts||{},items:s.items||{},hide:s.hide||{},supply:{rkt:0,kit:0,...(s.supply||{})},cars:[...new Set([...(s.cars||['scout','brawler']),'scout'])],guns:[...new Set([...(s.guns||[]),'mg'])],claims:s.claims||[]};
  if(!CARS[save.car]||!save.cars.includes(save.car))save.car='scout';if(!GUNS[save.gun]||!save.guns.includes(save.gun))save.gun='mg'}
 function persist(){try{localStorage.setItem('scraprun-save',JSON.stringify(save))}catch(e){}}
 function stats(){const l=FIT(),C=CARS[save.car],Wp=GUNS[save.gun];return{C,W:Wp,hp:C.hp+40*l.armor,spd:C.spd+30*l.engine,acc:C.acc+60*l.engine,cap:GRID[save.car][0]*(GRID[save.car][1]+l.cargo),grid:[GRID[save.car][0],GRID[save.car][1]+l.cargo],dmg:Wp.dmg*(1+.3*l.gun),heat:Wp.heat*(1-.15*l.gun)}}
@@ -262,6 +291,15 @@ function showGarage(){
     else ch+=`<button data-buy="${k}" ${save.stash<pBuy(t,q)?'disabled':''}>Buy ${nm} · ${pBuy(t,q)}</button>`}
    return`<div class="up"><div class="uh"><b>${P0.n}</b><span class="pips">${[...Array(mx).keys()].map(i=>`<i class="${i<l?'on':''}"></i>`).join('')}</span></div><p>${UP[t].d(l)}</p><div class="pch">${ch}</div></div>`}).join('');
   const spare=Object.entries(save.parts).filter(([,n])=>n>0).map(([k,n])=>`${LOOT[k].n}${n>1?' ×'+n:''}`);$('spareT').textContent=spare.length?'Parts in your stash: '+spare.join(', '):'No spare parts in your stash. Find them in raids or buy them here.'}
+ {const its=Object.entries(save.items).filter(([,n])=>n>0).sort((a,b)=>LOOT[b[0]].v-LOOT[a[0]].v),tot=its.reduce((a,[k,n])=>a+LOOT[k].v*n,0);
+  $('stH').innerHTML=`Stash <small>${stashN()}/${stashCap()} items · worth ${tot} cr</small>`;
+  $('stashL').innerHTML=its.length?its.map(([k,n])=>`<div class="sti"><i style="background:${LOOT[k].c}"></i><span>${LOOT[k].n} ×${n}<small>${LOOT[k].v} cr each</small></span><button data-sell1="${k}">Sell 1</button><button data-sellall="${k}">All · ${LOOT[k].v*n}</button></div>`).join('')+`<button class="sellj" data-selljunk="1">Sell everything not needed by the hideout</button>`:'<p class="risk">Empty. Loot you extract with lands here: sell it, or keep it to build hideout stations.</p>';
+  const sup=save.supply;
+  $('hideL').innerHTML=Object.entries(HIDE).map(([k,h])=>{const l=HLV(k),mx=h.req.length-1,nx=h.req[l+1];
+   let body=`<p>${h.d[l]}</p>`;
+   if(nx)body+=`<p class="req">${l?'Upgrade':'Build'}: ${reqTxt(nx)}</p><button data-build="${k}" ${hasAll(nx)?'':'disabled'}>${l?'Upgrade to level '+(l+1):'Build'}</button>`;
+   if(k==='bench'&&l)body+=`<p class="req">Raid supplies ready: ${sup.rkt} rockets, ${sup.kit} repair kit${sup.kit===1?'':'s'}</p>`+RECIPES.filter(r=>r.lv<=l).map(r=>`<button data-craft="${r.id}" ${hasAll(r.in)?'':'disabled'} class="cr">${r.n}<small>${reqTxt(r.in)}</small></button>`).join('');
+   return`<div class="up"><div class="uh"><b>${h.n}</b><span class="pips">${[...Array(mx).keys()].map(i=>`<i class="${i<l?'on':''}"></i>`).join('')}</span></div>${body}</div>`}).join('')}
  for(const b of document.querySelectorAll('[data-gfx]'))b.classList.toggle('on',b.dataset.gfx===save.gfx);
  for(const b of document.querySelectorAll('[data-map]'))b.classList.toggle('on',b.dataset.map===save.map);
  if(window.__updDeploy)window.__updDeploy();
@@ -275,6 +313,12 @@ $('garage').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  else if(b.id==='insB'){save.insure=!save.insure}
  else if(b.dataset.map){if(save.map===b.dataset.map)return;save.map=b.dataset.map;if(window.__mapChanged)window.__mapChanged()}
  else if(b.dataset.gfx){save.gfx=b.dataset.gfx;applyGfx()}
+ else if(b.dataset.sell1){const k=b.dataset.sell1;if(!save.items[k])return;save.items[k]--;save.stash+=LOOT[k].v}
+ else if(b.dataset.sellall){const k=b.dataset.sellall,n=save.items[k]||0;save.items[k]=0;save.stash+=LOOT[k].v*n}
+ else if(b.dataset.selljunk){const need=new Set();for(const [k,h] of Object.entries(HIDE)){const nx=h.req[HLV(k)+1];if(nx)for(const q in nx)need.add(q)}if(HLV('bench'))for(const r of RECIPES)if(r.lv<=HLV('bench'))for(const q in r.in)need.add(q);
+  for(const [k,n] of Object.entries(save.items))if(!need.has(k)){save.stash+=LOOT[k].v*n;save.items[k]=0}}
+ else if(b.dataset.build){const k=b.dataset.build,nx=HIDE[k].req[HLV(k)+1];if(!nx||!hasAll(nx))return;payAll(nx);save.hide[k]=HLV(k)+1}
+ else if(b.dataset.craft){const r=RECIPES.find(q=>q.id===b.dataset.craft);if(!r||r.lv>HLV('bench')||!hasAll(r.in))return;payAll(r.in);r.out(save)}
  else if(b.dataset.buy){const [t,l]=pOf(b.dataset.buy),c=pBuy(t,l);if(save.stash<c)return;save.stash-=c;save.parts[b.dataset.buy]=(save.parts[b.dataset.buy]||0)+1}
  else if(b.dataset.sell){const k=b.dataset.sell,[t,l]=pOf(k);if(!save.parts[k])return;save.parts[k]--;save.stash+=pSell(t,l)}
  else if(b.dataset.fit){const k=b.dataset.fit,[t,l]=pOf(k),f=FIT();if(!save.parts[k])return;save.parts[k]--;if(f[t]){const o=pKey(t,f[t]);save.parts[o]=(save.parts[o]||0)+1}f[t]=l}
@@ -1139,13 +1183,14 @@ function endRaid(kind){
  G.ownedGuns0=save.guns.slice();const partsIn=items.filter(k=>LOOT[k].part),pv=partsIn.reduce((s,k)=>s+LOOT[k].v,0);
  const gunsIn=items.filter(k=>LOOT[k].gunItem);let gv=0;
  if(kind==='ok'){for(const k of partsIn)save.parts[k]=(save.parts[k]||0)+1;
-  for(const k of gunsIn){const g=LOOT[k].gunItem;if(!save.guns.includes(g)){save.guns.push(g);gv+=LOOT[k].v}}const net=val-pv-gv+survB+killB-(G.ex.t==='toll'?100:0);save.stash+=net;save.ok++;save.best=Math.max(save.best,val);
-  title='Extracted';sub=`You made it out through the ${G.ex.n}. ${G.ex.t==='toll'?'After the 100 cr toll, ':''}${net>=0?'+':''}${net} cr goes to your stash.`;
-  lines=lines.map(l=>{const k=Object.keys(LOOT).find(q=>l.startsWith(LOOT[q].n+' ×'));return k&&LOOT[k].part?l.replace(/ — \d+ cr$/,' — added to your parts stash'):k&&LOOT[k].gunItem&&!G.ownedGuns0.includes(LOOT[k].gunItem)?l.replace(/ — \d+ cr$/,' — new gun unlocked'):l});if(!lines.length)lines=['Nothing in the trunk, but you got out alive.'];lines.push(`Survival bonus (${mm} in the raid) — ${survB} cr`);if(killB)lines.push(`Kill bonus (${kills} destroyed${boss?', boss included':''}) — ${killB} cr`)}
+  for(const k of gunsIn){const g=LOOT[k].gunItem;if(!save.guns.includes(g)){save.guns.push(g);gv+=LOOT[k].v}else save.stash+=LOOT[k].v}let sold=0;for(const k of items)if(!LOOT[k].part&&!LOOT[k].gunItem)sold+=stashAdd(k);const press=[0,60,150][save.hide.press||0];
+  const net=sold+survB+killB+press-(G.ex.t==='toll'?100:0);save.stash+=net;save.ok++;save.best=Math.max(save.best,val);
+  title='Extracted';sub=`You made it out through the ${G.ex.n}. Your loot is in the stash; sell it or use it in the hideout. ${G.ex.t==='toll'?'After the 100 cr toll, ':''}${net>=0?'+':''}${net} cr in bonuses.`;
+  lines=lines.map(l=>{const k=Object.keys(LOOT).find(q=>l.startsWith(LOOT[q].n+' ×'));return k&&!LOOT[k].part&&!LOOT[k].gunItem?l.replace(/ — (\d+) cr$/,' — to your stash ($1 cr)'):k&&LOOT[k].part?l.replace(/ — \d+ cr$/,' — added to your parts stash'):k&&LOOT[k].gunItem&&!G.ownedGuns0.includes(LOOT[k].gunItem)?l.replace(/ — \d+ cr$/,' — new gun unlocked'):l});if(!lines.length)lines=['Nothing in the trunk, but you got out alive.'];if(sold)lines.push(`Stash full: ${sold} cr of loot sold on the spot`);if(press)lines.push(`Scrap press — ${press} cr`);lines.push(`Survival bonus (${mm} in the raid) — ${survB} cr`);if(killB)lines.push(`Kill bonus (${kills} destroyed${boss?', boss included':''}) — ${killB} cr`)}
  else{const lost=[],fit0={...FIT()},fitN=fitList(fit0);
   const L2=layout(items,stats().grid),secI=new Set(L2?L2.sec.map(p=>p.i):[]),saved=items.filter((_,i)=>secI.has(i)),gone=items.filter((_,i)=>!secI.has(i));
   const svP=saved.filter(k=>LOOT[k].part);for(const k of svP)save.parts[k]=(save.parts[k]||0)+1;
-  const sv=saved.filter(k=>!LOOT[k].part).reduce((s,k)=>s+LOOT[k].v,0),gv=gone.reduce((s,k)=>s+LOOT[k].v,0);save.stash+=sv;
+  let sv=0;for(const k of saved.filter(k=>!LOOT[k].part&&!LOOT[k].gunItem))sv+=stashAdd(k);const gv=gone.reduce((s,k)=>s+LOOT[k].v,0);
   const gear=[];if(save.car!=='scout')gear.push(['car',save.car,CARS[save.car].n]);if(save.gun!=='mg')gear.push(['gun',save.gun,GUNS[save.gun].n]);
   for(const [t,k] of gear){if(t==='car')save.cars=save.cars.filter(c=>c!==k);else save.guns=save.guns.filter(c=>c!==k)}
   const deadCar=save.car;save.fit[deadCar]={...ZERO};
@@ -1154,7 +1199,8 @@ function endRaid(kind){
   title=kind==='dead'?'Killed in action':'Missing in action';
   sub=(kind==='dead'?'Your car was destroyed.':'The raid timer ran out before you reached an extract.')+` You lost ${gone.length} item${gone.length===1?'':'s'} worth ${gv} cr.`+(lost.length?` Each part dropped a level: ${lost.join(', ')}.`:'');
   const c2={};for(const k of gone)c2[k]=(c2[k]||0)+1;lines=Object.entries(c2).map(([k,n])=>`Lost: ${LOOT[k].n} × ${n} — ${LOOT[k].v*n} cr`);
-  if(saved.length)lines.unshift(`Secure box saved: ${saved.map(k=>LOOT[k].n).join(', ')}${sv?` — +${sv} cr`:''}`);
+  if(saved.length)lines.unshift(`Secure box saved: ${saved.map(k=>LOOT[k].n).join(', ')} (in your stash)`);
+  {const press=[0,60,150][save.hide.press||0];if(press){save.stash+=press;lines.push(`Scrap press — ${press} cr`)}}
   if(fitN.length)lines.unshift(G.ins?`Insured: fitted parts (${fitN.join(', ')}) come back after ${INS_RAIDS} raids`:`Lost with the car: ${fitN.join(', ')}`);
   for(const g of gear)lines.unshift(G.ins?`Insured: your ${g[2]} comes back after ${INS_RAIDS} raids`:`Lost for good: ${g[2]} (uninsured)`);
   if(gear.length)lines.push('You are back in the free Scout with the machine gun.');
@@ -1174,9 +1220,10 @@ function endRaid(kind){
 }
 window.__sr={get P(){return P},get G(){return G},endRaid,layout,stats};
 $('rB').addEventListener('click',()=>{$('result').hidden=true;G={state:'menu',time:0,shake:0};P=null;genWorld();showGarage()});
-$('go').addEventListener('click',()=>{if(save.map==='city'&&!KIT.obj&&!KIT.err)return;
+$('go').addEventListener('click',()=>{const sup0={...save.supply};if(save.map==='city'&&!KIT.obj&&!KIT.err)return;
  const ic=insCost();G.ins=false;if(save.insure&&atRisk().length){if(save.stash<ic){save.insure=false;persist();showGarage();return}save.stash-=ic;persist()}
- const ins=!!(save.insure&&atRisk().length);newRaid();G.ins=ins});
+ const ins=!!(save.insure&&atRisk().length);newRaid();G.ins=ins;
+ P.rk+=sup0.rkt;P.kits=sup0.kit+(HLV('med')?1:0);save.supply={rkt:0,kit:0};persist();if(sup0.rkt||P.kits)say(`Raid supplies: +${sup0.rkt} rockets, ${P.kits} repair kit${P.kits===1?'':'s'}`,'#9fd39f')});
 
 // ---------- update ----------
 function update(dt){
@@ -1189,7 +1236,8 @@ function update(dt){
   else{th=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?.7:0);st=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)}
   if(P.fuel<=0)th*=.15;
   const wf=Math.min(1,kg()/(S.cap*2.2));P.wf=wf;drive(P,th,st,S.spd*(1-P.eng)*(1-.35*wf),S.acc*(1-.3*wf),dt);
-  P.fuel=Math.max(0,P.fuel-(.08+.6*Math.abs(th))*S.C.fuel*dt-P.leak*dt);
+  P.fuel=Math.max(0,P.fuel-(.08+.6*Math.abs(th))*S.C.fuel*(HLV('still')?.8:1)*dt-P.leak*dt);
+  if(P.kits>0&&P.hp>0&&P.hp<P.max*.3){P.kits--;P.hp=Math.min(P.max,P.hp+35);P.leak=0;say(`Repair kit used (${P.kits} left)`,'#9fd39f')}
   if(P.fuel<=0&&!G.dry){G.dry=1;say('Out of fuel: crawling on fumes','#ff4a3a')}if(P.fuel>0)G.dry=0;
   const imp=collide(P);if(imp>210)hurtP((imp-210)*.05/S.C.ram*(FIT().plow?.5:1));
   skid(P);dustTrail(P,dt);
@@ -1349,7 +1397,7 @@ function hud(){
  $('hpT').textContent=Math.ceil(P.hp)+'/'+P.max;$('hpB').style.width=P.hp/P.max*100+'%';
  $('fuT').textContent=Math.ceil(P.fuel)+'%';$('fuB').style.width=P.fuel+'%';
  $('htT').textContent=P.over?'OVERHEAT':'';$('htB').style.width=P.heat+'%';
- $('rkT').textContent='Rockets '+P.rk;$('vlT').textContent='Haul '+P.cargo.reduce((s,k)=>s+LOOT[k].v,0)+' cr';
+ $('rkT').textContent='Rockets '+P.rk+(P.kits?` · Kits ${P.kits}`:'');$('vlT').textContent='Haul '+P.cargo.reduce((s,k)=>s+LOOT[k].v,0)+' cr';
  $('dmgT').textContent=[P.eng?`Engine −${Math.round(P.eng*100)}%`:'',P.leak?'Fuel leak':''].filter(Boolean).join(' · ');
 }
 
