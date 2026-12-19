@@ -917,12 +917,14 @@ function shellHit(b){puff(b.x,b.y,14,'fire',150,7,b.h);puff(b.x,b.y,6,'smoke',60
  const f=useP(POOL.flash);f.t=0;f.max=.25;f.size=80;f.s.position.set(b.x,b.h,b.y);f.s.visible=true;
  for(const e of ens){const dd=Math.sqrt(d2(e,b));if(dd<e.r+6)hurtE(e,b.dmg);else if(dd<70)hurtE(e,b.dmg*.35)}
  for(const k of barrels)if(!k.fuse&&Math.hypot(k.x-b.x,k.y-b.y)<50)k.fuse=.1}
+const SWIV=PI/3; // guns swivel at most 60 degrees either side of straight ahead
 const TURN={mg:5.5,shot:4.5,fire:4.5,can:3.2},AV=new T.Vector3();
 function aimTurret(dt){let tgt=P.a;
  if(MA.on){AV.set(MA.nx,MA.ny,.5).unproject(cam);AV.sub(cam.position).normalize();const t=(14-cam.position.y)/AV.y;
   if(isFinite(t)&&t>0){const wx=cam.position.x+AV.x*t,wz=cam.position.z+AV.z*t;if(isFinite(wx)&&isFinite(wz))tgt=Math.atan2(wz-P.y,wx-P.x)}}
- else{let bd=650;for(const e of ens){if(e.dead)continue;const dd=Math.sqrt(d2(e,P)),ea=Math.atan2(e.y-P.y,e.x-P.x);if(dd<bd&&Math.abs(angDiff(ea,P.a))<1.9){bd=dd;tgt=ea}}}
- if(!isFinite(P.ta))P.ta=P.a;const r=(TURN[save.gun]||4.5)*dt;P.ta+=clamp(angDiff(tgt,P.ta),-r,r)}
+ else{let bd=650;for(const e of ens){if(e.dead)continue;const dd=Math.sqrt(d2(e,P)),ea=Math.atan2(e.y-P.y,e.x-P.x);if(dd<bd&&Math.abs(angDiff(ea,P.a))<SWIV+.15){bd=dd;tgt=ea}}}
+ tgt=P.a+clamp(angDiff(tgt,P.a),-SWIV,SWIV);
+ if(!isFinite(P.ta))P.ta=P.a;const r=(TURN[save.gun]||4.5)*dt;P.ta+=clamp(angDiff(tgt,P.ta),-r,r);P.ta=P.a+clamp(angDiff(P.ta,P.a),-SWIV,SWIV)}
 function assist(){let best=0,bd=520;for(const e of ens){const dd=Math.sqrt(d2(e,P)),df=angDiff(Math.atan2(e.y-P.y,e.x-P.x),P.ta);if(dd<bd&&Math.abs(df)<.3){bd=dd;best=df}}return best}
 function hitBarrel(x,y,dmg){for(const b of barrels)if(!b.fuse&&(b.x-x)**2+(b.y-y)**2<64){b.hp-=dmg;if(b.hp<=0)b.fuse=.01;puff(x,y,3,'spark',200,1.4,10);return true}return false}
 
@@ -950,7 +952,7 @@ function ai(e,dt){
  if(boss){e.ta+=clamp(angDiff(Math.atan2(dy,dx),e.ta),-2.5*dt,2.5*dt);e.rcd-=dt;
   if(e.state==='chase'&&d<480&&e.cd<=0&&Math.abs(angDiff(Math.atan2(dy,dx),e.ta))<.25){shoot(e,e.ta+rnd(-.06,.06),760,5,'e',.75,null,undefined,undefined,40);e.mf=.05;e.burst++;e.cd=e.burst%8?.11:1.1}
   if(e.state==='chase'&&e.rcd<=0&&d<620){e.rcd=3.2;rkts.push({x:e.x,y:e.y,a:e.ta,v:360,own:'e',life:2.6,tg:P,turn:1.5,dmg:32})}}
- else{if(!isFinite(e.ta))e.ta=e.a;const ra=e.state==='chase'&&d<520?Math.atan2(dy,dx):e.a;e.ta+=clamp(angDiff(ra,e.ta),-2.4*dt,2.4*dt)}
+ else{if(!isFinite(e.ta))e.ta=e.a;const ra=e.state==='chase'&&d<520?Math.atan2(dy,dx):e.a;e.ta+=clamp(angDiff(ra,e.ta),-2.4*dt,2.4*dt);e.ta=e.a+clamp(angDiff(e.ta,e.a),-SWIV,SWIV)}
  if(!boss&&e.state==='chase'&&d<420&&e.cd<=0&&Math.abs(angDiff(Math.atan2(dy,dx),e.ta))<.3){shoot(e,e.ta+rnd(-.07,.07),720,3.5,'e',.75,null,undefined,undefined,22);e.mf=.05;e.burst++;e.cd=e.burst%5?.16:1.3}
 }
 
