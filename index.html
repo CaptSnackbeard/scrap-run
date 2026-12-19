@@ -842,7 +842,7 @@ function genWorld(){
   obs.push({k:'jbar',x:p.x-(x1-x0)/2,y:p.y-(z1-z0)/2,w:x1-x0,h:z1-z0,h3:13,bs,s:Math.random()})}
  for(let i=0;i<20;i++){const p=freePoint(p=>Math.hypot(p.x-G.spawn.x,p.y-G.spawn.y)>300&&exits.every(e=>Math.hypot(p.x-e.x,p.y-e.y)>120));const n=Math.random()<.4?2:1;for(let j=0;j<n;j++)barrels.push({x:p.x+j*10,y:p.y+j*3,hp:12,fuse:0,v:Math.random()<.5?0:1+(Math.random()*2|0),rot:rnd(0,6.3)})}
  for(let i=0;i<7;i++){const p=freePoint(p=>Math.hypot(p.x-G.spawn.x,p.y-G.spawn.y)>800);ens.push(mkRaider(p.x,p.y))}
- ens.push({x:WS/2,y:WS/2-140,a:PI/2,ta:0,vx:0,vy:0,r:19*VS,cr:14*VS,co:18*VS,hp:420,max:420,kind:'boss',grip:10,turn:2.9,cd:1,rcd:3,burst:0,state:'roam',tx:WS/2,ty:WS/2,think:0,flash:0,avoid:0,stk:0,rev:0,mf:0});
+ ens.push({x:WS/2,y:WS/2-140,a:PI/2,ta:0,vx:0,vy:0,r:19*VS,cr:14*VS,co:18*VS,hp:420,max:420,kind:'boss',grip:10,turn:1.9,cd:1,rcd:3,burst:0,state:'roam',tx:WS/2,ty:WS/2,think:0,flash:0,avoid:0,stk:0,rev:0,mf:0});
  buildWorld();
 }
 function mkRaider(x,y){return{x,y,a:rnd(0,PI2),vx:0,vy:0,r:12*VS,cr:8*VS,co:10*VS,hp:45,max:45,kind:'raider',grip:6,turn:2.9,cd:rnd(0,1),burst:0,state:'roam',tx:x,ty:y,think:0,flash:0,avoid:0,side:1,stk:0,rev:0,mf:0}}
@@ -917,7 +917,8 @@ function shellHit(b){puff(b.x,b.y,14,'fire',150,7,b.h);puff(b.x,b.y,6,'smoke',60
  const f=useP(POOL.flash);f.t=0;f.max=.25;f.size=80;f.s.position.set(b.x,b.h,b.y);f.s.visible=true;
  for(const e of ens){const dd=Math.sqrt(d2(e,b));if(dd<e.r+6)hurtE(e,b.dmg);else if(dd<70)hurtE(e,b.dmg*.35)}
  for(const k of barrels)if(!k.fuse&&Math.hypot(k.x-b.x,k.y-b.y)<50)k.fuse=.1}
-const SWIV=PI/3; // guns swivel at most 60 degrees either side of straight ahead
+const SWIV=PI/3; // player guns swivel at most 60 degrees either side of straight ahead
+const ESWIV=PI/4; // enemy guns: 45 degrees, so you can get round their flanks
 const TURN={mg:5.5,shot:4.5,fire:4.5,can:3.2},AV=new T.Vector3();
 function aimTurret(dt){let tgt=P.a;
  if(MA.on){AV.set(MA.nx,MA.ny,.5).unproject(cam);AV.sub(cam.position).normalize();const t=(14-cam.position.y)/AV.y;
@@ -947,12 +948,12 @@ function ai(e,dt){
  if(Math.abs(e.fwd||0)<25&&th>0)e.stk+=dt;else e.stk=0;
  if(e.stk>1.1){e.rev=.9;e.stk=0}
  if(e.rev>0){e.rev-=dt;th=-.9;st=-st}
- drive(e,th,st,boss?150:235,boss?260:430,dt);collide(e);skid(e);dustTrail(e,dt);
+ drive(e,th,st,boss?110:235,boss?190:430,dt);collide(e);skid(e);dustTrail(e,dt);
  e.cd-=dt;e.flash-=dt;e.mf-=dt;
- if(boss){e.ta+=clamp(angDiff(Math.atan2(dy,dx),e.ta),-2.5*dt,2.5*dt);e.rcd-=dt;
+ if(boss){e.ta+=clamp(angDiff(Math.atan2(dy,dx),e.ta),-1.2*dt,1.2*dt);e.ta=e.a+clamp(angDiff(e.ta,e.a),-ESWIV,ESWIV);e.rcd-=dt;
   if(e.state==='chase'&&d<480&&e.cd<=0&&Math.abs(angDiff(Math.atan2(dy,dx),e.ta))<.25){shoot(e,e.ta+rnd(-.06,.06),760,5,'e',.75,null,undefined,undefined,40);e.mf=.05;e.burst++;e.cd=e.burst%8?.11:1.1}
   if(e.state==='chase'&&e.rcd<=0&&d<620){e.rcd=3.2;rkts.push({x:e.x,y:e.y,a:e.ta,v:360,own:'e',life:2.6,tg:P,turn:1.5,dmg:32})}}
- else{if(!isFinite(e.ta))e.ta=e.a;const ra=e.state==='chase'&&d<520?Math.atan2(dy,dx):e.a;e.ta+=clamp(angDiff(ra,e.ta),-2.4*dt,2.4*dt);e.ta=e.a+clamp(angDiff(e.ta,e.a),-SWIV,SWIV)}
+ else{if(!isFinite(e.ta))e.ta=e.a;const ra=e.state==='chase'&&d<520?Math.atan2(dy,dx):e.a;e.ta+=clamp(angDiff(ra,e.ta),-1.6*dt,1.6*dt);e.ta=e.a+clamp(angDiff(e.ta,e.a),-ESWIV,ESWIV)}
  if(!boss&&e.state==='chase'&&d<420&&e.cd<=0&&Math.abs(angDiff(Math.atan2(dy,dx),e.ta))<.3){shoot(e,e.ta+rnd(-.07,.07),720,3.5,'e',.75,null,undefined,undefined,22);e.mf=.05;e.burst++;e.cd=e.burst%5?.16:1.3}
 }
 
