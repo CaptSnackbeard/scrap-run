@@ -36,6 +36,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #stats .tgw{display:flex;gap:8px;align-items:center;margin:4px 0 2px;pointer-events:auto;cursor:pointer;font-size:11px;line-height:1.15;opacity:.9}#stats .tgw b{color:#ffd23a;font-weight:600}
 #tgB{display:block;margin:12px auto;cursor:pointer;touch-action:none}.pch{display:flex;flex-wrap:wrap;gap:6px}.pch button{flex:1 1 auto;min-width:0;padding:8px 6px;font-size:14px}.pch button.on{background:#2a5a3a;border-color:#6fe39a;color:#c9ffd9}
 .stl{display:flex;flex-direction:column;gap:6px}.sti{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.sti b.up{color:#6fe39a;font-weight:600}.sti b.dn{color:#ff7a6a;font-weight:600}
 .sti i{width:14px;height:14px;border-radius:3px;flex:none}.sti span{flex:1;display:flex;flex-direction:column}.sti small{opacity:.65;font-size:12px}.sti button{padding:6px 10px;font-size:14px}
 .sellj{margin-top:4px}.req{font-size:13px;opacity:.8;margin:4px 0}button.cr{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-top:6px;text-align:left}button.cr small{opacity:.7;font-size:12px}
 .risk{font-size:14px;opacity:.85;margin:10px 0 4px}#insB.on{background:#2a5a3a;border-color:#6fe39a;color:#c9ffd9}em.free{color:#9fd39f!important}
@@ -137,7 +138,7 @@ h1{font-size:clamp(40px,9vw,58px);color:var(--acc);text-shadow:3px 3px 0 #000}
    <h2 class="sec">Hideout <small>build stations with loot you bring home</small></h2><div id="hideL" class="ups"></div>
    <h2 class="sec">How to play</h2>
    <div class="how"><ul>
-    <li><b>Keyboard:</b> W/S for gas and reverse, A/D to steer, left click to fire (it overheats), right click for homing rockets (Space and Shift work too), Q to dump your cheapest item. When the trunk is full, driving over better loot swaps out your cheapest items automatically.</li>
+    <li><b>Keyboard:</b> W/S for gas and reverse, A/D to steer, left click to fire (it overheats), right click for homing rockets (Space and Shift work too), Q to dump your cheapest item. Gunfire draws nearby raiders. A vault on the map opens with a vault key, and a hidden Warlord sometimes roams the outskirts. When the trunk is full, driving over better loot swaps out your cheapest items automatically.</li>
     <li><b>Touch:</b> left thumb is a stick: push up for gas, down to reverse, sideways to steer. FIRE, RKT and DUMP are on the right.</li>
     <li>Drive into crates to loot them. Heavy loot slows you down: engine blocks weigh 3, gold relics weigh 2.</li>
     <li>Three extracts: the <b style="color:var(--acc)">Bridge</b> needs you to hold for 6s, the <b style="color:var(--fuel)">Toll gate</b> costs 100 cr from your stash, and the <b style="color:var(--pink)">Cargo lift</b> only takes 3 weight or less.</li>
@@ -206,7 +207,7 @@ const LOOT={
  block:{n:'Engine block',v:150,w:4,sh:[2,2],kg:12,c:'#e07b3c'},relic:{n:'Gold relic',v:400,w:2,sh:[1,2],kg:4,c:'#ffd23a'},
  board:{n:'Circuit boards',v:80,w:1,sh:[1,1],kg:.5,c:'#4ac080'},battery:{n:'Car battery',v:90,w:1,sh:[1,1],kg:6,c:'#8a9aaa'},
  meds:{n:'Med supplies',v:110,w:1,sh:[1,1],kg:1,c:'#ff6a6a'},tools:{n:'Toolbox',v:120,w:2,sh:[2,1],kg:5,c:'#c84a3a'},
- radio:{n:'Military radio',v:220,w:2,sh:[1,2],kg:3,c:'#7a9a5a'},watch:{n:'Gold watch',v:250,w:1,sh:[1,1],kg:.5,c:'#ffe08a'},
+ key:{n:'Vault key',v:150,w:1,sh:[1,1],kg:.2,c:'#ffb040'},radio:{n:'Military radio',v:220,w:2,sh:[1,2],kg:3,c:'#7a9a5a'},watch:{n:'Gold watch',v:250,w:1,sh:[1,1],kg:.5,c:'#ffe08a'},
  fuel:{n:'Fuel can',inst:1,c:'#d8382b'},rkt:{n:'Rockets +3',inst:1,c:'#ffd23a'},kit:{n:'Repair kit',inst:1,c:'#ffffff'}
 };
 // upgrade parts are real items: found in raids or bought from the trader, fitted per car, lost with the car
@@ -233,6 +234,12 @@ const HIDE={
  store:{n:'Storage racks',d:['Stash holds 24 items.','Stash holds 40 items.','Stash holds 64 items.'],req:[null,{tools:2,cr:400},{radio:1,watch:1,tools:1,cr:900}],base:1}
 };
 const STASHCAP=[0,24,40,64];
+// market: sell prices drift between raids
+const price=k=>Math.max(1,Math.round(LOOT[k].v*((save.mkt&&save.mkt[k])||1)));
+const trend=k=>{const m=(save.mkt&&save.mkt[k])||1;return m>1.08?`<b class="up">▲${Math.round(m*100-100)}%</b>`:m<.92?`<b class="dn">▼${Math.round(100-m*100)}%</b>`:''};
+function shiftMarket(){save.mkt=save.mkt||{};const moved=[];for(const k in LOOT){const L=LOOT[k];if(L.inst||L.part||L.gunItem)continue;
+ const m0=save.mkt[k]||1,m=Math.min(1.6,Math.max(.6,1+(m0-1)*.55+(Math.random()-.5)*.5));save.mkt[k]=+m.toFixed(2);if(Math.abs(m-1)>.2)moved.push([k,m])}
+ return moved.sort((a,b)=>Math.abs(b[1]-1)-Math.abs(a[1]-1)).slice(0,3)}
 const RECIPES=[
  {id:'rkt',n:'Rocket pack (+3 rockets next raid)',lv:1,in:{scrap:2,elec:1},out:s=>{s.supply.rkt+=3}},
  {id:'kit',n:'Repair kit (auto-used below 30% hull)',lv:1,in:{meds:1,scrap:1},out:s=>{s.supply.kit+=1}},
@@ -246,18 +253,20 @@ const hasAll=req=>Object.entries(req).every(([k,n])=>k==='cr'?save.stash>=n:(sav
 const payAll=req=>{for(const [k,n] of Object.entries(req))k==='cr'?save.stash-=n:save.items[k]-=n};
 const reqTxt=req=>Object.entries(req).map(([k,n])=>k==='cr'?`${n} cr`:`${n}× ${LOOT[k].n} (${save.items[k]||0})`).join(', ');
 // loot coming home goes into the stash; if it's full, the overflow is sold
-function stashAdd(k){if(stashN()<stashCap()){save.items[k]=(save.items[k]||0)+1;return 0}save.stash+=LOOT[k].v;return LOOT[k].v}
+function stashAdd(k){if(stashN()<stashCap()){save.items[k]=(save.items[k]||0)+1;return 0}const p=price(k);save.stash+=p;return p}
 function FIT(car){car=car||save.car;save.fit=save.fit||{};return save.fit[car]=save.fit[car]||{...ZERO}}
 const fitValue=f=>SLOTS.reduce((s,t)=>s+(f[t]?pBuy(t,f[t]):0),0);
 const fitList=f=>SLOTS.filter(t=>f[t]).map(t=>pName(t,f[t]));
 
 // loot table: common junk, mid-value finds, rare valuables, parts and crated guns; rich zones roll the rare table more often
-const LT=[['scrap',20],['elec',12],['board',8],['battery',6],['block',7],['meds',6],['tools',5],['radio',5],['watch',3],['relic',1.2],['PART',6.5],['GUN',2.5],['fuel',7],['rkt',5],['kit',4.5]];
-const RARE=[['watch',3],['relic',2],['radio',3],['PART',5],['GUN',2.5]];
+const LT=[['scrap',20],['elec',12],['board',8],['battery',6],['block',7],['meds',6],['tools',5],['radio',5],['watch',3],['relic',1.2],['key',1.4],['PART',6.5],['GUN',2.5],['fuel',7],['rkt',5],['kit',4.5]];
+const RARE=[['watch',3],['relic',2],['key',2],['radio',3],['PART',5],['GUN',2.5]];
 function pickW(t){let tot=0;for(const [,w] of t)tot+=w;let r=Math.random()*tot;for(const [k,w] of t){if((r-=w)<0)return k}return t[0][0]}
 function rollLoot(rich){let k=pickW(rich&&Math.random()<.4?RARE:LT);if(k==='PART')return rollPart(rich?2:1);
  if(k==='GUN'){const g=['shot','can','fire'][Math.random()*3|0];return 'w_'+g}return k}
-const EXT=[{n:'Bridge',t:'hold',need:6,c:'#38e0ff',info:'Hold 6s'},{n:'Toll gate',t:'toll',need:3,c:'#ffd23a',info:'100 cr toll'},{n:'Cargo lift',t:'light',need:4,c:'#ff7ad9',info:'Max 8 kg'}];
+const EXT=[{n:'Bridge',t:'hold',need:6,c:'#38e0ff',info:'Hold 6s'},{n:'Toll gate',t:'toll',need:3,c:'#ffd23a',info:'100 cr toll'},{n:'Cargo lift',t:'light',need:4,c:'#ff7ad9',info:'Max 8 kg'},
+ {n:'Night convoy',t:'late',need:4,c:'#9a8cff',info:'Opens at 2:00 left'},{n:'Scrap gate',t:'gate',need:3,c:'#ff9a4a',info:'Leave your heaviest item'}];
+const pickExits=()=>{const e=EXT.slice().sort(()=>Math.random()-.5).slice(0,3);if(!e.some(x=>x.t==='hold'||x.t==='gate'))e[0]=EXT[0];return e};
 
 let save={stash:100,fit:{},parts:{},items:{},hide:{},supply:{rkt:0,kit:0},runs:0,ok:0,best:0,car:'brawler',cars:['scout','brawler'],gun:'mg',guns:['mg'],gfx:'high',map:'desert',insure:false,claims:[]};
 let applyGfx=()=>{};
@@ -291,9 +300,9 @@ function showGarage(){
     else ch+=`<button data-buy="${k}" ${save.stash<pBuy(t,q)?'disabled':''}>Buy ${nm} · ${pBuy(t,q)}</button>`}
    return`<div class="up"><div class="uh"><b>${P0.n}</b><span class="pips">${[...Array(mx).keys()].map(i=>`<i class="${i<l?'on':''}"></i>`).join('')}</span></div><p>${UP[t].d(l)}</p><div class="pch">${ch}</div></div>`}).join('');
   const spare=Object.entries(save.parts).filter(([,n])=>n>0).map(([k,n])=>`${LOOT[k].n}${n>1?' ×'+n:''}`);$('spareT').textContent=spare.length?'Parts in your stash: '+spare.join(', '):'No spare parts in your stash. Find them in raids or buy them here.'}
- {const its=Object.entries(save.items).filter(([,n])=>n>0).sort((a,b)=>LOOT[b[0]].v-LOOT[a[0]].v),tot=its.reduce((a,[k,n])=>a+LOOT[k].v*n,0);
+ {const its=Object.entries(save.items).filter(([,n])=>n>0).sort((a,b)=>LOOT[b[0]].v-LOOT[a[0]].v),tot=its.reduce((a,[k,n])=>a+price(k)*n,0);
   $('stH').innerHTML=`Stash <small>${stashN()}/${stashCap()} items · worth ${tot} cr</small>`;
-  $('stashL').innerHTML=its.length?its.map(([k,n])=>`<div class="sti"><i style="background:${LOOT[k].c}"></i><span>${LOOT[k].n} ×${n}<small>${LOOT[k].v} cr each</small></span><button data-sell1="${k}">Sell 1</button><button data-sellall="${k}">All · ${LOOT[k].v*n}</button></div>`).join('')+`<button class="sellj" data-selljunk="1">Sell everything not needed by the hideout</button>`:'<p class="risk">Empty. Loot you extract with lands here: sell it, or keep it to build hideout stations.</p>';
+  $('stashL').innerHTML=its.length?its.map(([k,n])=>`<div class="sti"><i style="background:${LOOT[k].c}"></i><span>${LOOT[k].n} ×${n}<small>${price(k)} cr each ${trend(k)}</small></span><button data-sell1="${k}">Sell 1</button><button data-sellall="${k}">All · ${price(k)*n}</button></div>`).join('')+`<button class="sellj" data-selljunk="1">Sell everything not needed by the hideout</button>`:'<p class="risk">Empty. Loot you extract with lands here: sell it, or keep it to build hideout stations.</p>';
   const sup=save.supply;
   $('hideL').innerHTML=Object.entries(HIDE).map(([k,h])=>{const l=HLV(k),mx=h.req.length-1,nx=h.req[l+1];
    let body=`<p>${h.d[l]}</p>`;
@@ -313,10 +322,10 @@ $('garage').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  else if(b.id==='insB'){save.insure=!save.insure}
  else if(b.dataset.map){if(save.map===b.dataset.map)return;save.map=b.dataset.map;if(window.__mapChanged)window.__mapChanged()}
  else if(b.dataset.gfx){save.gfx=b.dataset.gfx;applyGfx()}
- else if(b.dataset.sell1){const k=b.dataset.sell1;if(!save.items[k])return;save.items[k]--;save.stash+=LOOT[k].v}
- else if(b.dataset.sellall){const k=b.dataset.sellall,n=save.items[k]||0;save.items[k]=0;save.stash+=LOOT[k].v*n}
+ else if(b.dataset.sell1){const k=b.dataset.sell1;if(!save.items[k])return;save.items[k]--;save.stash+=price(k)}
+ else if(b.dataset.sellall){const k=b.dataset.sellall,n=save.items[k]||0;save.items[k]=0;save.stash+=price(k)*n}
  else if(b.dataset.selljunk){const need=new Set();for(const [k,h] of Object.entries(HIDE)){const nx=h.req[HLV(k)+1];if(nx)for(const q in nx)need.add(q)}if(HLV('bench'))for(const r of RECIPES)if(r.lv<=HLV('bench'))for(const q in r.in)need.add(q);
-  for(const [k,n] of Object.entries(save.items))if(!need.has(k)){save.stash+=LOOT[k].v*n;save.items[k]=0}}
+  for(const [k,n] of Object.entries(save.items))if(!need.has(k)){save.stash+=price(k)*n;save.items[k]=0}}
  else if(b.dataset.build){const k=b.dataset.build,nx=HIDE[k].req[HLV(k)+1];if(!nx||!hasAll(nx))return;payAll(nx);save.hide[k]=HLV(k)+1}
  else if(b.dataset.craft){const r=RECIPES.find(q=>q.id===b.dataset.craft);if(!r||r.lv>HLV('bench')||!hasAll(r.in))return;payAll(r.in);r.out(save)}
  else if(b.dataset.buy){const [t,l]=pOf(b.dataset.buy),c=pBuy(t,l);if(save.stash<c)return;save.stash-=c;save.parts[b.dataset.buy]=(save.parts[b.dataset.buy]||0)+1}
@@ -729,7 +738,7 @@ function buildWorld(){
   if(o.k==='rock'||o.k==='ctree'){const m=mesh(new T.DodecahedronGeometry(1,1),flat('#a07a55'),cx,4,cz,world);m.scale.set(o.w*.56,o.h3,o.h*.56);m.rotation.y=o.s*6;m.receiveShadow=true;
    const m2=mesh(new T.DodecahedronGeometry(1,0),flat('#8c6a4a'),cx+o.w*.3,2,cz-o.h*.25,world);m2.scale.set(o.w*.22,o.h3*.5,o.h*.2);continue}
   if(o.k==='pole'||o.k==='cprop'){const p=mesh(new T.CylinderGeometry(2.2,2.8,90,6),mat('#5a4030'),cx,45,cz,world);mesh(new T.BoxGeometry(4,3,40),mat('#5a4030'),cx,82,cz,world);continue}
-  if(o.k==='jpile2')continue;
+  if(o.k==='jpile2'||o.k==='vault')continue;
   if(o.k==='wreck'||o.k==='cveh'||o.k==='jpile'){const g=new T.Group();g.position.set(o.px??cx,0,o.pz??cz);g.rotation.y=o.k==='jpile'?o.rq:o.w>o.h?0:PI/2;if(o.k==='wreck')g.rotation.z=o.s*.04;world.add(g);o.wm=g;wreckVis(o);continue}
   if(o.k==='cont'){const cm=new T.MeshLambertMaterial({color:lin(cpal[o.s*5|0]),map:corrTex});cm.userData.own=1;
    const lay=o.h3>40?2:1;for(let i=0;i<lay;i++){const b=mesh(new T.BoxGeometry(o.w-(i?10:0),26,o.h-(i?8:0)),i?(()=>{const m2=new T.MeshLambertMaterial({color:lin(cpal[(o.s*7+2|0)%5]),map:corrTex});m2.userData.own=1;return m2})():cm,cx+(i?3:0),13+i*26,cz,world);b.receiveShadow=true}continue}
@@ -758,6 +767,10 @@ function buildWorld(){
   const pg=new T.DodecahedronGeometry(1,0),pm=flat('#ffffff'),n2=260,im2=new T.InstancedMesh(pg,pm,n2);
   for(let i=0;i<n2;i++){const p=freePoint();dummy.position.set(p.x,1,p.y);dummy.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));const s=rnd(1.5,4.5);dummy.scale.set(s,s*.6,s);dummy.updateMatrix();im2.setMatrixAt(i,dummy.matrix);im2.setColorAt(i,tc.copy(lin(['#9a7a5a','#b08a62','#7a6048'][i%3])))}
   world.add(im2)}
+ if(G.vault){const v=G.vault,g=new T.Group();g.position.set(v.x,0,v.y);world.add(g);const cm=std('#7a7468',.9,.05),dm=std('#c8a040',.55,.6);
+  mesh(new T.BoxGeometry(68,34,40),cm,0,17,-40,g);mesh(new T.BoxGeometry(76,4,46),std('#5a544a',.9,.05),0,36,-40,g);
+  v.door=mesh(new T.BoxGeometry(30,26,3),dm,0,13,-19,g);v.lbl=labelSprite('Vault','Needs a key','#ffb040');v.lbl.position.set(0,64,-40);g.add(v.lbl);
+  const ring=mesh(new T.RingGeometry(40,46,40),basic('#ffb040',{transparent:true,opacity:.7,side:T.DoubleSide,toneMapped:false}),0,1.3,8,g,false);ring.rotation.x=-PI/2}
  for(const e of exits){const g=new T.Group();g.position.set(e.x,0,e.y);world.add(g);
   const ring=mesh(new T.RingGeometry(e.r-7,e.r,56),basic(e.c,{transparent:true,opacity:.95,side:T.DoubleSide,toneMapped:false}),0,1.4,0,g,false);ring.rotation.x=-PI/2;
   const disc=mesh(new T.CircleGeometry(e.r,56),basic(e.c,{transparent:true,opacity:.16,depthWrite:false}),0,1.2,0,g,false);disc.rotation.x=-PI/2;
@@ -767,7 +780,7 @@ function buildWorld(){
  for(const b of barrels){const g=new T.Group();g.position.set(b.x,0,b.y);world.add(g);b.m=g;barrelVis(b)}
  weeds=[];for(let i=0;i<7;i++){const m=mesh(keep(WEEDG),WEEDM,0,0,0,world);const p=freePoint();weeds.push({x:p.x,y:p.y,m,ph:rnd(0,6),s:rnd(.8,1.3)})}
  for(const c of crates)crateMesh(c);
- for(const e of ens){e.m=carMesh(e.kind);(e.m.root.scale.setScalar(VS),world.add(e.m.root))}
+ for(const e of ens){e.m=carMesh(e.kind);paintElite(e);(e.m.root.scale.setScalar(VS),world.add(e.m.root))}
  skidN=0;IM.skid.count=0;scN=0;IM.scorch.count=0;
 }
 const BARG=new T.CylinderGeometry(6.5,6.5,16,14),BANDG=new T.CylinderGeometry(6.8,6.8,1.4,14),WEEDG=new T.IcosahedronGeometry(7,1),WEEDM=new T.MeshLambertMaterial({color:lin('#9a7a48'),wireframe:true});
@@ -857,7 +870,7 @@ function genCity(){
  for(const c of RL)roads.push({x:0,y:c-45,w:WS,h:90});
  for(const c of RL)roads.push({x:c-45,y:0,w:90,h:WS});
  const cand=[[600,130],[1400,130],[WS-130,1000],[WS-130,1800],[1800,WS-130],[1000,WS-130],[130,1400],[130,600]].sort(()=>Math.random()-.5);
- exits=EXT.map((e,i)=>({...e,x:cand[i][0],y:cand[i][1],r:72}));
+ exits=pickExits().map((e,i)=>({...e,x:cand[i][0],y:cand[i][1],r:72}));
  let sp=cand[3],bd=0;for(const c of cand.slice(3)){const m=Math.min(...exits.map(e=>Math.hypot(e.x-c[0],e.y-c[1])));if(m>bd){bd=m;sp=c}}
  G.spawn={x:sp[0],y:sp[1]};
  const keepAway=[...exits,G.spawn],clear=(o,m)=>!keepAway.some(k=>k.x>o.x-m&&k.x<o.x+o.w+m&&k.y>o.y-m&&k.y<o.y+o.h+m);
@@ -915,7 +928,7 @@ function genWorld(){
  if(save.map==='city')genCity();else{
  roads=[{x:0,y:WS/2-45,w:WS,h:90},{x:WS/2-45,y:0,w:90,h:WS},{x:260,y:560,w:1880,h:64},{x:1720,y:260,w:64,h:1880},{x:520,y:1760,w:1000,h:64}];
  const cand=[[190,190],[WS-190,190],[190,WS-190],[WS-190,WS-190],[WS/2,130],[WS/2,WS-130],[130,WS/2],[WS-130,WS/2]].sort(()=>Math.random()-.5);
- exits=EXT.map((e,i)=>({...e,x:cand[i][0],y:cand[i][1],r:72}));
+ exits=pickExits().map((e,i)=>({...e,x:cand[i][0],y:cand[i][1],r:72}));
  let sp=cand[3],bd=0;for(const c of cand.slice(3)){const m=Math.min(...exits.map(e=>Math.hypot(e.x-c[0],e.y-c[1])));if(m>bd){bd=m;sp=c}}
  G.spawn={x:sp[0],y:sp[1]};
  const keepAway=[...exits,G.spawn];let tries=0;
@@ -943,6 +956,11 @@ function genWorld(){
   obs.push({k:'jbar',x:p.x-(x1-x0)/2,y:p.y-(z1-z0)/2,w:x1-x0,h:z1-z0,h3:13,bs,s:Math.random()})}
  for(let i=0;i<20;i++){const p=freePoint(p=>Math.hypot(p.x-G.spawn.x,p.y-G.spawn.y)>300&&exits.every(e=>Math.hypot(p.x-e.x,p.y-e.y)>120));const n=Math.random()<.4?2:1;for(let j=0;j<n;j++)barrels.push({x:p.x+j*10,y:p.y+j*3,hp:12,fuse:0,v:Math.random()<.5?0:1+(Math.random()*2|0),rot:rnd(0,6.3)})}
  for(let i=0;i<7;i++){const p=freePoint(p=>Math.hypot(p.x-G.spawn.x,p.y-G.spawn.y)>800);ens.push(mkRaider(p.x,p.y))}
+ for(let i=0;i<3;i++){const p=freePoint(p=>Math.hypot(p.x-WS/2,p.y-WS/2)<480&&Math.hypot(p.x-WS/2,p.y-WS/2)>220);ens.push(mkRaider(p.x,p.y))} // hot zone
+ {const p=freePoint(p=>Math.hypot(p.x-G.spawn.x,p.y-G.spawn.y)>900&&Math.hypot(p.x-WS/2,p.y-WS/2)>420&&!solidAt(p.x,p.y,70));
+  G.vault={x:p.x,y:p.y,open:false,nag:0};obs.push({k:'vault',x:p.x-34,y:p.y-60,w:68,h:40,h3:34,s:0})}
+ if(Math.random()<.3){const p=freePoint(p=>Math.hypot(p.x-G.spawn.x,p.y-G.spawn.y)>1000&&Math.hypot(p.x-WS/2,p.y-WS/2)>700);
+  ens.push({x:p.x,y:p.y,a:rnd(0,PI2),ta:0,vx:0,vy:0,r:19*VS,cr:14*VS,co:18*VS,hp:760,max:760,kind:'boss',elite:1,hx:p.x,hy:p.y,grip:10,turn:2.1,cd:1,rcd:3,burst:0,state:'roam',tx:p.x,ty:p.y,think:0,flash:0,avoid:0,stk:0,rev:0,mf:0})}
  ens.push({x:WS/2,y:WS/2-140,a:PI/2,ta:0,vx:0,vy:0,r:19*VS,cr:14*VS,co:18*VS,hp:420,max:420,kind:'boss',grip:10,turn:1.9,cd:1,rcd:3,burst:0,state:'roam',tx:WS/2,ty:WS/2,think:0,flash:0,avoid:0,stk:0,rev:0,mf:0});
  buildWorld();
 }
@@ -991,7 +1009,8 @@ function say(t,c){const m=$('msg');m.textContent=t;m.style.color=c||'';G.mt=2.4}
 
 // ---------- combat ----------
 function shoot(c,a,spd,dmg,own,life,kind,ox,oy,hgt){const o=c.r*1.25;bul.push({x:(ox??c.x)+Math.cos(a)*o,y:(oy??c.y)+Math.sin(a)*o,vx:Math.cos(a)*spd+c.vx*.5,vy:Math.sin(a)*spd+c.vy*.5,life:life||.75,ml:life||.75,dmg,own,kind,h:hgt||c.gh||18})}
-function fireGun(S){const w=S.W,a=P.ta+(MA.on?0:assist());
+const NOISE={mg:650,shot:560,can:820,fire:380};
+function fireGun(S){const w=S.W,a=P.ta+(MA.on?0:assist());G.noise={x:P.x,y:P.y,r:NOISE[save.gun]||600,t:1.2};
  for(let i=0;i<(w.pel||1);i++)shoot(P,a+rnd(-w.spread,w.spread),w.spd*(w.pel?rnd(.85,1.1):1),S.dmg,'p',w.life,w.kind);
  P.cd=w.cd;P.heat+=S.heat;P.mf=w.kind==='flame'?0:.06;
  if(w.kind==='shell'){G.shake=Math.max(G.shake,2.5);puff(P.x+Math.cos(P.ta)*P.r*2,P.y+Math.sin(P.ta)*P.r*2,3,'smoke',30,5,P.gh)}if(w.pel)G.shake=Math.max(G.shake,2);
@@ -1002,10 +1021,16 @@ function fireRocket(){if(G.state!=='play'||P.rcd>0)return;if(P.rk<=0){say('No ro
  const pd=P.m&&P.m.pod;if(pd&&pd.localToWorld){const tb=POD.tubes[(P.tube=(P.tube||0)+1)%4];const v=pd.localToWorld(new T.Vector3(.52,tb[0],tb[1]));if(isFinite(v.x)&&isFinite(v.z)){sx=v.x;sy=v.z;sh=v.y}}
  puff(sx,sy,5,'smoke',40,5,sh);puff(sx,sy,2,'fire',30,3.5,sh);
  rkts.push({x:sx,y:sy,a:P.ta,v:560,own:'p',life:2.2,tg,turn:3.2,dmg:60})}
+function vaultTick(dt){const v=G.vault;if(!v||v.open)return;v.nag-=dt;if(Math.hypot(P.x-v.x,P.y-v.y)>110)return;
+ const i=P.cargo.indexOf('key');if(i<0){if(v.nag<=0){say('Locked vault: you need a vault key','#ffb040');v.nag=4}return}
+ P.cargo.splice(i,1);v.open=true;say('Vault opened','#ffd23a');if(v.door)v.door.visible=false;if(v.lbl)v.lbl.visible=false;
+ for(const [dx,it] of [[-34,rollLoot(true)],[0,rollPart(2)],[34,rollLoot(true)]])addCrate({x:v.x+dx,y:v.y+10,item:it})}
 function hurt(c,d){c===P?hurtP(d):hurtE(c,d)}
+function paintElite(e){if(e.elite&&e.m&&e.m.bm){e.m.bm.color.copy(lin('#4a1612'))}}
 function hurtE(e,d){if(e.dead)return;e.hp-=d;e.flash=.08;e.state='chase';
  if(e.hp<=0){e.dead=1;boom(e.x,e.y,e.kind==='boss');G.kills=(G.kills||0)+1;
-  if(e.kind==='boss'){G.boss=1;say('Juggernaut destroyed','#ffd23a');for(const it of['relic','kit',rollPart(2)])addCrate({x:e.x+rnd(-40,40),y:e.y+rnd(-40,40),item:it})}
+  if(e.elite){G.elite=1;say('The Warlord is down','#ffd23a');for(const it of['relic','relic',rollPart(3),'w_can','key'])addCrate({x:e.x+rnd(-50,50),y:e.y+rnd(-50,50),item:it})}
+  else if(e.kind==='boss'){G.boss=1;say('Juggernaut destroyed','#ffd23a');for(const it of['relic','kit',rollPart(2)])addCrate({x:e.x+rnd(-40,40),y:e.y+rnd(-40,40),item:it})}
   else if(Math.random()<.65)addCrate({x:e.x,y:e.y,item:rollLoot()})}}
 function hurtP(d){if(G.state!=='play')return;P.hp-=d;P.flash=.1;G.hurt=Math.min(1,(G.hurt||0)+.25+d/40);G.shake=Math.max(G.shake,Math.min(7,2+d/5));
  if(d<40&&Math.random()<.04){if(P.eng<.4&&(P.leak||Math.random()<.5)){P.eng=+(P.eng+.1).toFixed(2);say('Engine hit: top speed down','#ff4a3a')}else if(!P.leak){P.leak=.7;say('Fuel tank punctured','#ff4a3a')}}
@@ -1035,11 +1060,13 @@ function ai(e,dt){
  const boss=e.kind==='boss',alive=G.state==='play';
  const dx=alive?P.x-e.x:0,dy=alive?P.y-e.y:0,d=alive?Math.hypot(dx,dy):1e9;
  if(alive&&d<(boss?560:480))e.state='chase';else if(d>(boss?700:850))e.state='roam';
+ // gunfire carries: raiders that hear it drive over to look
+ if(!boss&&e.state!=='chase'&&G.noise&&G.noise.t>0&&Math.hypot(e.x-G.noise.x,e.y-G.noise.y)<G.noise.r){e.tx=G.noise.x+rnd(-60,60);e.ty=G.noise.y+rnd(-60,60);e.think=5}
  let tx,ty;
  if(e.state==='chase'){tx=P.x+P.vx*.3;ty=P.y+P.vy*.3;
   if(!boss&&d<150){tx+=-dy/d*130;ty+=dx/d*130}
-  if(boss&&Math.hypot(e.x-WS/2,e.y-WS/2)>650){tx=WS/2;ty=WS/2}}
- else{e.think-=dt;if(e.think<0||Math.hypot(e.tx-e.x,e.ty-e.y)<80){e.think=rnd(3,7);const p=boss?{x:WS/2+rnd(-220,220),y:WS/2+rnd(-220,220)}:freePoint(p=>Math.hypot(p.x-e.x,p.y-e.y)<700);e.tx=p.x;e.ty=p.y}tx=e.tx;ty=e.ty}
+  if(boss&&Math.hypot(e.x-(e.hx??WS/2),e.y-(e.hy??WS/2))>650){tx=e.hx??WS/2;ty=e.hy??WS/2}}
+ else{e.think-=dt;if(e.think<0||Math.hypot(e.tx-e.x,e.ty-e.y)<80){e.think=rnd(3,7);const p=boss?{x:(e.hx??WS/2)+rnd(-220,220),y:(e.hy??WS/2)+rnd(-220,220)}:freePoint(p=>Math.hypot(p.x-e.x,p.y-e.y)<700);e.tx=p.x;e.ty=p.y}tx=e.tx;ty=e.ty}
  let diff=angDiff(Math.atan2(ty-e.y,tx-e.x),e.a);
  const pr=e.r*2.4+Math.abs(e.fwd||0)*.25;
  if(e.avoid<=0&&solidAt(e.x+Math.cos(e.a)*pr,e.y+Math.sin(e.a)*pr,6)){e.avoid=.55;e.side=diff>0?1:-1}
@@ -1170,23 +1197,27 @@ function extraction(dt){
  let block='';
  if(ex.t==='light'&&kg()>8)block=`Lift overloaded: carrying ${kg()} kg, max 8 kg`;
  if(ex.t==='toll'&&save.stash<100)block=`Toll is 100 cr; your stash has ${save.stash}`;
+ if(ex.t==='late'&&G.t>120)block=`Convoy leaves at 2:00 left. Hold out ${Math.ceil(G.t-120)}s`;
  G.exT=block?0:G.exT+dt;
  $('exN').textContent=ex.n;$('exS').textContent=block||`Extracting… ${Math.ceil(ex.need-G.exT)}s`;$('exB').style.width=G.exT/ex.need*100+'%';
- if(!block&&G.exT>=ex.need){G.ex=ex;endRaid('ok')}
+ if(!block&&G.exT>=ex.need){G.ex=ex;
+  if(ex.t==='gate'&&P.cargo.length){let hi=0;P.cargo.forEach((k,i)=>{if(LOOT[k].kg>LOOT[P.cargo[hi]].kg)hi=i});G.gateTook=P.cargo.splice(hi,1)[0]}
+  endRaid('ok')}
 }
 function endRaid(kind){
  const items=P.cargo.slice(),val=items.reduce((s,k)=>s+LOOT[k].v,0);G.state='over';
  $('play').hidden=true;$('exui').hidden=true;tFire=false;mFire=false;stick.id=null;base.hidden=knob.hidden=true;$('hurt').style.opacity=0;
  const cnt={};for(const k of items)cnt[k]=(cnt[k]||0)+1;
  let title,sub,lines=Object.entries(cnt).map(([k,n])=>`${LOOT[k].n} × ${n} — ${LOOT[k].v*n} cr`);
- const alive=Math.floor(300-G.t),mm=`${alive/60|0}:${String(alive%60).padStart(2,'0')}`,kills=G.kills||0,boss=G.boss?1:0,survB=alive*2,killB=(kills-boss)*25+boss*250;
+ const alive=Math.floor(300-G.t),mm=`${alive/60|0}:${String(alive%60).padStart(2,'0')}`,kills=G.kills||0,boss=G.boss?1:0,survB=alive*2,killB=(kills-boss-(G.elite?1:0))*25+boss*250+(G.elite?600:0);
  G.ownedGuns0=save.guns.slice();const partsIn=items.filter(k=>LOOT[k].part),pv=partsIn.reduce((s,k)=>s+LOOT[k].v,0);
  const gunsIn=items.filter(k=>LOOT[k].gunItem);let gv=0;
+ const dmg=Math.max(0,Math.round(P.max-P.hp)),rep=Math.round(dmg*(1.2+carCost(save.car)/500));
  if(kind==='ok'){for(const k of partsIn)save.parts[k]=(save.parts[k]||0)+1;
   for(const k of gunsIn){const g=LOOT[k].gunItem;if(!save.guns.includes(g)){save.guns.push(g);gv+=LOOT[k].v}else save.stash+=LOOT[k].v}let sold=0;for(const k of items)if(!LOOT[k].part&&!LOOT[k].gunItem)sold+=stashAdd(k);const press=[0,60,150][save.hide.press||0];
-  const net=sold+survB+killB+press-(G.ex.t==='toll'?100:0);save.stash+=net;save.ok++;save.best=Math.max(save.best,val);
-  title='Extracted';sub=`You made it out through the ${G.ex.n}. Your loot is in the stash; sell it or use it in the hideout. ${G.ex.t==='toll'?'After the 100 cr toll, ':''}${net>=0?'+':''}${net} cr in bonuses.`;
-  lines=lines.map(l=>{const k=Object.keys(LOOT).find(q=>l.startsWith(LOOT[q].n+' ×'));return k&&!LOOT[k].part&&!LOOT[k].gunItem?l.replace(/ — (\d+) cr$/,' — to your stash ($1 cr)'):k&&LOOT[k].part?l.replace(/ — \d+ cr$/,' — added to your parts stash'):k&&LOOT[k].gunItem&&!G.ownedGuns0.includes(LOOT[k].gunItem)?l.replace(/ — \d+ cr$/,' — new gun unlocked'):l});if(!lines.length)lines=['Nothing in the trunk, but you got out alive.'];if(sold)lines.push(`Stash full: ${sold} cr of loot sold on the spot`);if(press)lines.push(`Scrap press — ${press} cr`);lines.push(`Survival bonus (${mm} in the raid) — ${survB} cr`);if(killB)lines.push(`Kill bonus (${kills} destroyed${boss?', boss included':''}) — ${killB} cr`)}
+  const net=sold+survB+killB+press-(G.ex.t==='toll'?100:0)-rep;save.stash+=net;save.ok++;save.best=Math.max(save.best,val);
+  title='Extracted';sub=`You made it out through the ${G.ex.n}. Your loot is in the stash; sell it or use it in the hideout. Cash from bonuses${G.ex.t==='toll'?', the toll':''}${rep?' and repairs':''}: ${net>=0?'+':'−'}${Math.abs(net)} cr.`;
+  lines=lines.map(l=>{const k=Object.keys(LOOT).find(q=>l.startsWith(LOOT[q].n+' ×'));return k&&!LOOT[k].part&&!LOOT[k].gunItem?l.replace(/ — (\d+) cr$/,' — to your stash ($1 cr)'):k&&LOOT[k].part?l.replace(/ — \d+ cr$/,' — added to your parts stash'):k&&LOOT[k].gunItem&&!G.ownedGuns0.includes(LOOT[k].gunItem)?l.replace(/ — \d+ cr$/,' — new gun unlocked'):l});if(!lines.length)lines=['Nothing in the trunk, but you got out alive.'];if(sold)lines.push(`Stash full: ${sold} cr of loot sold on the spot`);if(rep)lines.push(`Hull repairs (${dmg} damage) — −${rep} cr`);if(G.gateTook)lines.unshift(`Scrap gate kept your ${LOOT[G.gateTook].n}`);if(G.elite)lines.push('Warlord bounty — 600 cr');if(press)lines.push(`Scrap press — ${press} cr`);lines.push(`Survival bonus (${mm} in the raid) — ${survB} cr`);if(killB)lines.push(`Kill bonus (${kills} destroyed${boss?', boss included':''}) — ${killB} cr`)}
  else{const lost=[],fit0={...FIT()},fitN=fitList(fit0);
   const L2=layout(items,stats().grid),secI=new Set(L2?L2.sec.map(p=>p.i):[]),saved=items.filter((_,i)=>secI.has(i)),gone=items.filter((_,i)=>!secI.has(i));
   const svP=saved.filter(k=>LOOT[k].part);for(const k of svP)save.parts[k]=(save.parts[k]||0)+1;
@@ -1207,6 +1238,7 @@ function endRaid(kind){
   lines.push(`Survival and kill bonuses forfeited (${survB+killB} cr). They're only paid if you extract.`)}
  if(kind!=='ok')lines.push(`Raiders destroyed: ${kills}`);
  save.runs++;
+ {const mv=shiftMarket();if(mv.length)lines.push('Market: '+mv.map(([k,m])=>`${LOOT[k].n} ${m>1?'▲':'▼'}${Math.round(Math.abs(m-1)*100)}%`).join(', '))}
  // insurance claims count down each raid; returned gear goes back in the garage
  for(const c of save.claims)c.raids--;
  for(const c of save.claims.filter(c=>c.raids<=0)){if(c.car&&!save.cars.includes(c.car))save.cars.push(c.car);if(c.gun&&!save.guns.includes(c.gun))save.guns.push(c.gun);
@@ -1222,7 +1254,8 @@ window.__sr={get P(){return P},get G(){return G},endRaid,layout,stats};
 $('rB').addEventListener('click',()=>{$('result').hidden=true;G={state:'menu',time:0,shake:0};P=null;genWorld();showGarage()});
 $('go').addEventListener('click',()=>{const sup0={...save.supply};if(save.map==='city'&&!KIT.obj&&!KIT.err)return;
  const ic=insCost();G.ins=false;if(save.insure&&atRisk().length){if(save.stash<ic){save.insure=false;persist();showGarage();return}save.stash-=ic;persist()}
- const ins=!!(save.insure&&atRisk().length);newRaid();G.ins=ins;
+ const ins=!!(save.insure&&atRisk().length);newRaid();G.ins=ins;G.gateTook=null;
+ if(save.items.key>0){save.items.key--;P.cargo.push('key');say('Packed a vault key from your stash','#ffb040')}
  P.rk+=sup0.rkt;P.kits=sup0.kit+(HLV('med')?1:0);save.supply={rkt:0,kit:0};persist();if(sup0.rkt||P.kits)say(`Raid supplies: +${sup0.rkt} rockets, ${P.kits} repair kit${P.kits===1?'':'s'}`,'#9fd39f')});
 
 // ---------- update ----------
@@ -1231,6 +1264,7 @@ function update(dt){
  const S=stats();
  if(G.state==='play'){
   G.t-=dt;if(G.t<=0){G.t=0;endRaid('mia');return}
+  if(G.noise)G.noise.t-=dt;vaultTick(dt);
   let th=0,st=0;
   if(stick.id!==null&&Math.hypot(stick.x,stick.y)>.15){th=clamp(-stick.y*1.25,-1,1);st=clamp(stick.x*1.3,-1,1);if(Math.abs(th)<.2&&Math.abs(st)>.3)th=.35}
   else{th=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?.7:0);st=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)}
@@ -1370,7 +1404,8 @@ function drawMini(){
  const m=mini.width,s=m/WS;mx.setTransform(1,0,0,1,0,0);mx.fillStyle='rgba(42,20,14,.88)';mx.fillRect(0,0,m,m);
  mx.fillStyle='#5b4a3d';for(const r of roads)mx.fillRect(r.x*s,r.y*s,Math.max(2,r.w*s),Math.max(2,r.h*s));
  mx.fillStyle='#7d5640';for(const o of obs)if(o.k!=='pole'&&o.k!=='cprop'&&o.k!=='ctree'&&o.k!=='jbar')mx.fillRect(o.x*s,o.y*s,o.w*s,o.h*s);
- if(ens.some(e=>e.kind==='boss')){mx.strokeStyle='#ff4a3a';mx.lineWidth=2;mx.beginPath();mx.arc(WS/2*s,WS/2*s,300*s,0,PI2);mx.stroke()}
+ if(ens.some(e=>e.kind==='boss'&&!e.elite)){mx.strokeStyle='#ff4a3a';mx.lineWidth=2;mx.beginPath();mx.arc(WS/2*s,WS/2*s,300*s,0,PI2);mx.stroke()}
+ if(G.vault){mx.fillStyle=G.vault.open?'#6a5a40':'#ffb040';const q=m/32;mx.fillRect(G.vault.x*s-q,G.vault.y*s-q*1.6,q*2,q*1.4)}
  for(const e of exits){mx.fillStyle=e.c;mx.beginPath();mx.arc(e.x*s,e.y*s,m/26,0,PI2);mx.fill()}
  if(P){const q=m/36;mx.save();mx.translate(P.x*s,P.y*s);mx.rotate(P.a);mx.fillStyle='#fff';mx.beginPath();mx.moveTo(q*1.6,0);mx.lineTo(-q,-q);mx.lineTo(-q,q);mx.fill();mx.restore()}
 }
@@ -1421,7 +1456,7 @@ function loadVeh(id){const v=VEH[id];if(!v||v.obj||v.busy||!T.GLTFLoader)return;
  new T.GLTFLoader().load(v.url,g=>{try{const o=g.scene;o.traverse(n=>{if(n.isMesh){n.castShadow=n.receiveShadow=true;n.geometry.userData.keep=1;const ms=Array.isArray(n.material)?n.material:[n.material];
      for(const m of ms){if(!m)continue;m.envMapIntensity=.45;if(m.map)m.map.anisotropy=4;if(m.transparent&&m.map&&!/glass|wind/i.test(m.name||'')){m.transparent=false;m.alphaTest=.5;m.depthWrite=true}
       if(id==='brawler'&&/glass|wind/i.test(m.name||'')){m.color.setHex(0x15181d);m.opacity=.95;m.metalness=.85;m.roughness=.14;m.envMapIntensity=.9;m.needsUpdate=true}}}});
-   v.obj=o;v.busy=false;if(id==='brawler'||id==='hauler')for(const e of ens){if((e.kind==='raider'&&id==='brawler')||(e.kind==='boss'&&id==='hauler')){if(e.m)drop(e.m.root);e.m=carMesh(e.kind);(e.m.root.scale.setScalar(VS),world.add(e.m.root))}}
+   v.obj=o;v.busy=false;if(id==='brawler'||id==='hauler')for(const e of ens){if((e.kind==='raider'&&id==='brawler')||(e.kind==='boss'&&id==='hauler')){if(e.m)drop(e.m.root);e.m=carMesh(e.kind);paintElite(e);(e.m.root.scale.setScalar(VS),world.add(e.m.root))}}
    if(hint&&save.car===id)hint.textContent='Drag to spin · pinch or scroll to zoom';if(!$('garage').hidden&&save.car===id)buildPreview()}catch(err){v.obj=null;fail(err)}},
   e=>{if(hint&&save.car===id&&!$('garage').hidden)hint.textContent=e.total?`Loading ${CARS[id].n}… ${Math.round(e.loaded/e.total*100)}%`:`Loading ${CARS[id].n}… ${(e.loaded/1e6).toFixed(1)} MB`},
   fail)}
